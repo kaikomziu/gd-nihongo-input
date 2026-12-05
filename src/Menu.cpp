@@ -96,7 +96,9 @@ ToggleDef const kToggles[] = {
     {"show-fps", Tab::Play, "表示", "Display", "FPS 表示", "Show FPS",
      "プレイ中、左上に FPS を表示する", "Show the frame rate in the top left"},
     {"show-keys", Tab::Play, "表示", "Display", "押しているキーを表示", "Show inputs",
-     "左下に ←・クリック・→ のどれを押しているか表示", "Show left / jump / right at the bottom left"},
+     "ジャンプ（プラットフォーマーは ←・→ も）を押すと光る。2P は 2 段", "Lights up jump (and left / right in platformer). 2 rows in 2P"},
+    {"keys-cps", Tab::Play, "表示", "Display", "CPS とクリック数", "Clicks per second",
+     "キーの下に 1 秒あたりのクリック数と、この挑戦のクリック数を出す", "Show CPS and clicks this attempt under the inputs", "show-keys"},
     {"best-marker", Tab::Play, "表示", "Display", "ベストの位置の線", "Best marker",
      "進行バーの上に自己ベストの位置を線で出す", "Show your best % as a line on the progress bar"},
     {"death-markers", Tab::Play, "表示", "Display", "死んだ位置の表示", "Death markers",
@@ -701,6 +703,15 @@ protected:
 
     void listPlay() {
         this->listFromTable(Tab::Play);
+        if (jp::flag("show-keys")) {
+            this->section(tr("キー表示", "Input display"));
+            char const* corners[4][2] = {{"左下", "Bottom left"}, {"右下", "Bottom right"}, {"左上", "Top left"}, {"右上", "Top right"}};
+            int corner = std::clamp(int(jp::integer("keys-pos")), 0, 3);
+            this->stepper(tr("キー表示の位置", "Input position"), tr("画面の四隅から選ぶ", "Pick a corner of the screen"),
+                tr(corners[corner][0], corners[corner][1]), 7);
+            this->stepper(tr("キー表示の大きさ", "Input size"), tr("0.50〜2.00", "0.50 - 2.00"),
+                fmt::format("{:.2f}", jp::num("keys-scale")), 8);
+        }
         this->section(tr("クリック音", "Click sound"));
         this->stepper(tr("クリック音", "Click sound"), tr("ジャンプを押したときに鳴らす音", "Sound when you press jump"), jpClickSoundName(), 4);
         this->stepper(tr("クリック音の大きさ", "Click volume"), tr("0.00〜1.00", "0.00 - 1.00"),
@@ -1133,6 +1144,10 @@ protected:
                 Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             }
         }
+        else if (setting == "show-keys") {
+            // 子の項目（CPS・位置・大きさ）を開く・閉じる
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+        }
         else if (setting.starts_with("editor-")) {
             jpApplyEditorPatches();
         }
@@ -1164,6 +1179,18 @@ protected:
             if (v > hi) v = lo;
             if (v < lo) v = hi;
             mod->setSettingValue<int64_t>(key, v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 == 7) {
+            int v = (int(jp::integer("keys-pos")) + dir + 4) % 4;
+            mod->setSettingValue<int64_t>("keys-pos", v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 == 8) {
+            double v = std::clamp(std::round((jp::num("keys-scale") + dir * 0.1) * 100.0) / 100.0, 0.5, 2.0);
+            mod->setSettingValue<double>("keys-scale", v);
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }

@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.31.0",
+	"version": "v0.32.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -90,6 +90,28 @@
 			"name": "Show inputs",
 			"description": "Show which buttons (left, jump, right) you are pressing.",
 			"default": false
+		},
+		"keys-cps": {
+			"type": "bool",
+			"name": "Show clicks per second",
+			"description": "Show clicks per second and the number of clicks this attempt under the inputs.",
+			"default": true
+		},
+		"keys-pos": {
+			"type": "int",
+			"name": "Inputs position",
+			"description": "Where to show the inputs (0 = bottom left, 1 = bottom right, 2 = top left, 3 = top right).",
+			"default": 0,
+			"min": 0,
+			"max": 3
+		},
+		"keys-scale": {
+			"type": "float",
+			"name": "Inputs size",
+			"description": "Size of the input display.",
+			"default": 1.0,
+			"min": 0.5,
+			"max": 2.0
 		},
 		"best-marker": {
 			"type": "bool",

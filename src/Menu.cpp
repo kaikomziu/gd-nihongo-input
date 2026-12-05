@@ -271,6 +271,8 @@ protected:
             tr("入力欄で IME（日本語入力）を\n使えるようにします。", "Use the IME (Japanese input)\nin text fields."));
         this->checkRow(menu, 2, "update-check", tr("更新を確認", "Update check"),
             tr("起動したとき、GitHub に\n新しいバージョンがあるか確認します。", "Check GitHub for a new\nversion when the game starts."));
+        this->checkRow(menu, 3, "practice-music", tr("練習で本来の曲", "Practice: real song"),
+            tr("練習モードでも、練習用の曲ではなく\nレベル本来の曲を流します。", "Play the level's own song\nin practice mode."));
     }
 
     void buildDisplay(CCMenu* menu) {
@@ -333,6 +335,9 @@ protected:
 
         if (setting == "ime") {
             jpApplyImeSetting();
+        }
+        else if (setting == "practice-music") {
+            jpApplyPracticeMusic();
         }
         else if (setting == "update-check") {
             // 次の起動から効く

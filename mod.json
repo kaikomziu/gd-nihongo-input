@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.10.0",
+	"version": "v0.11.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -30,6 +30,12 @@
 			"name": "Check for updates",
 			"description": "Check GitHub for a new version of this mod when the game starts.",
 			"default": true
+		},
+		"practice-music": {
+			"type": "bool",
+			"name": "Normal music in practice",
+			"description": "Play the level's own song in practice mode instead of the practice music.",
+			"default": false
 		},
 		"font": {
 			"type": "string",

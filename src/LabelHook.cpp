@@ -13,6 +13,7 @@
 #include <unordered_set>
 
 #include "codec.hpp"
+#include "Translate.hpp"
 
 using namespace geode::prelude;
 
@@ -181,13 +182,35 @@ class $modify(JPLabel, CCLabelBMFont) {
         std::string key;       // 作ったときの条件（同じなら作り直さない）
         bool gold = false;
         bool active = false;   // 画像で描いているか
+        std::string orig;      // 日本語化する前の英語（設定を切り替えたときに戻す用）
     };
 
+    // 日本語化: 辞書にある英語なら日本語に置き換えた文字列を返す
+    std::optional<std::string> jpTranslate(char const* str) {
+        if (!str || !jp::translateEnabled() || this->getIsBatched()) return std::nullopt;
+        return jp::translateUi(str);
+    }
+
+    bool initWithString(char const* str, char const* fnt, float width, CCTextAlignment align, CCPoint offset) {
+        auto ja = this->jpTranslate(str);
+        bool ok = CCLabelBMFont::initWithString(ja ? ja->c_str() : str, fnt, width, align, offset);
+        if (ok) m_fields->orig = ja ? str : "";
+        return ok;
+    }
+
     void setString(char const* str, bool needUpdateLabel) {
+        auto ja = this->jpTranslate(str);
+        m_fields->orig = ja ? str : "";
         ++g_depth;
-        CCLabelBMFont::setString(str, needUpdateLabel);
+        CCLabelBMFont::setString(ja ? ja->c_str() : str, needUpdateLabel);
         --g_depth;
         if (g_depth == 0) this->jpRefresh();
+    }
+
+    // 日本語化の設定が変わったとき、元の英語から作り直す
+    void jpRetranslate() {
+        std::string src = m_fields->orig.empty() ? std::string(this->getString()) : m_fields->orig;
+        this->setString(src.c_str(), true);
     }
 
     void updateLabel() {
@@ -335,3 +358,19 @@ class $modify(JPBatchNode, CCSpriteBatchNode) {
         CCSpriteBatchNode::visit();
     }
 };
+
+namespace {
+void retranslateTree(CCNode* node) {
+    if (!node) return;
+    if (auto label = typeinfo_cast<CCLabelBMFont*>(node)) {
+        static_cast<JPLabel*>(label)->jpRetranslate();
+    }
+    if (auto children = node->getChildren()) {
+        for (auto child : CCArrayExt<CCNode*>(children)) retranslateTree(child);
+    }
+}
+} // namespace
+
+void jpRetranslateScene() {
+    retranslateTree(CCDirector::sharedDirector()->getRunningScene());
+}

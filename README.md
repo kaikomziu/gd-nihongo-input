@@ -11,8 +11,18 @@ GD の入力欄で IME（Microsoft IME・Google 日本語入力など）を使�
 
 ## karuwaka menu（F2）
 ゲーム中に **F2** を押すと「karuwaka menu」が開く。
-- 日本語入力 ON/OFF … 入力欄で IME を使うかどうか（Geode の MOD 設定の「IME input」と同じ）
-- 表示言語は Windows の表示言語に合わせて日本語／英語が切り替わる（GD 本体には言語設定がないため）
+- 日本語化 ON/OFF … GD のメニュー・ボタン・設定などの英語を日本語にする（MOD 設定の「Japanese UI」と同じ）
+- 日本語入力 ON/OFF … 入力欄で IME を使うかどうか（MOD 設定の「IME input」と同じ）
+- メニュー自体の表示言語は「日本語化」に合わせて日本語／英語が切り替わる
+- 初めて起動したとき、Windows の表示言語が日本語なら日本語化は ON になる
+
+## 日本語化のしくみ
+- ゲーム内の文字（CCLabelBMFont）に入る英語を、辞書（`src/Translate.cpp`）と完全一致で照らして日本語に置き換える。
+  「Best: 50%」のような「項目名: 値」は項目名だけ訳す。
+- レベル名・ユーザー名・コメントなどは辞書にないのでそのまま。
+- 画像になっている文字（タイトルロゴ、一部のボタンの絵）は変わらない。
+- 複数行の説明文（ポップアップの本文など）は行ごとに分かれるので、ほとんど英語のまま。
+- 辞書に足したい言葉があれば `kDict` に 1 行足すだけでよい。
 
 - 日本語を読むには、相手もこの MOD を入れている必要がある（入れていない人にはローマ字で見える）。
 - この MOD は Geode の公式 MOD 一覧（Geode Index）には載っていない。コードの大部分は AI（Claude）で書いている。
@@ -48,6 +58,7 @@ GD の入力欄で IME（Microsoft IME・Google 日本語入力など）を使�
 - `src/LabelHook.cpp` … 表示（GDI で描いた画像に差し替え）
 - `src/InputHook.cpp` … IME 入力、入力欄の追跡、Backspace、F2
 - `src/Menu.cpp` … karuwaka menu（F2 で開く設定画面）
+- `src/Translate.cpp` … 日本語化の辞書
 - `mod.json` … 設定（IME 入力のオン・オフ、フォント名、文字サイズ、フチ）
 
 ## ビルド

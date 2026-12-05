@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.4.0",
+	"version": "v0.5.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"tags": ["interface", "online", "utility"],
@@ -15,6 +15,12 @@
 			"name": "IME input",
 			"description": "Use the Windows IME (Japanese input) in text fields.",
 			"default": true
+		},
+		"translate": {
+			"type": "bool",
+			"name": "Japanese UI",
+			"description": "Translate Geometry Dash menus and buttons into Japanese. Also switches the karuwaka menu (F2) to Japanese.",
+			"default": false
 		},
 		"font": {
 			"type": "string",

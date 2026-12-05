@@ -601,6 +601,11 @@ protected:
             this->text(tr("各項目の右の ★ を押すと、ここに並びます", "Press the ★ on any item to pin it here"), 0.5f, kSubText);
         }
 
+        this->section(tr("おすすめ", "Discover"));
+        this->text(tr("DL が少ないのに、いいね率が高いレベルを探して「今日の 1 レベル」にします",
+                      "Finds a level with few downloads but a high like rate"), 0.48f, kSubText);
+        this->buttonRow({{tr("隠れた名作ガチャ", "Hidden Gems"), menu_selector(KaruwakaMenu::onGems)}}, "GJ_button_01.png");
+
         this->listFromTable(Tab::General);
 
         this->section(tr("メニュー", "Menu"));
@@ -1067,6 +1072,8 @@ protected:
     }
 
     void onCheckUpdate(CCObject*) { jpCheckUpdate(true); }
+
+    void onGems(CCObject*) { jpOpenGems(); }
 
     void onGithub(CCObject*) {
         utils::web::openLinkInBrowser("https://github.com/kaikomziu/gd-nihongo-input");

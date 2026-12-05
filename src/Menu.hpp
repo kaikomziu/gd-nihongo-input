@@ -3,6 +3,9 @@
 // karuwaka menu（F2 で開く設定画面）
 void jpOpenMenu();
 
+// 隠れた名作ガチャ（Gems.cpp）
+void jpOpenGems();
+
 // メニューを開くキーか（設定「menu-key」、初期値 F2）
 #include <Geode/cocos/robtop/keyboard_dispatcher/CCKeyboardDelegate.h>
 bool jpIsMenuKey(cocos2d::enumKeyCodes key);

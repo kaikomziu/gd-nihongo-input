@@ -463,10 +463,14 @@ protected:
         this->section(tr("練習", "Practice"));
         this->toggle("practice-music", tr("練習で本来の曲", "Real song in practice"),
             tr("練習モードでもレベル本来の曲を流す", "Play the level's own song in practice mode"));
+        this->toggle("checkpoint-input-fix", tr("チェックポイントの押しっぱなしリセット", "Checkpoint input fix"),
+            tr("再開時に押しっぱなし状態で始まって詰むのを防ぐ", "Don't respawn in a stuck held-button state"));
         this->toggle("practice-complete", tr("練習の一発クリア", "Practice one-run clear"),
             tr("0% からチェックポイントなしで一発クリアしたら通常クリア", "A clear from 0% without checkpoints counts"));
 
         this->section(tr("開始位置", "Start position"));
+        this->toggle("startpos-switcher", tr("開始位置の切り替え", "StartPos switcher"),
+            tr("プレイ中に Q / E で開始位置を前・次に切り替える", "Press Q / E to switch start positions"));
         this->toggle("smart-startpos", tr("スマート開始位置", "Smart StartPos"),
             tr("ゲームモード・速さ・重力などを手前のポータルに合わせる", "Match gamemode, speed, gravity to the portals"));
 

@@ -17,6 +17,7 @@ constexpr int kRespawnTag = 0x10; // GD が死亡後のリセット予約に使�
 
 // 押しているキー（P1）
 bool g_keyJump = false, g_keyLeft = false, g_keyRight = false;
+bool g_keyJump2 = false; // P2 のジャンプ
 
 // 画面の上に重ねる表示（FPS・キー・記録されません）
 class Overlay : public CCNode {
@@ -120,7 +121,7 @@ class $modify(OVPlayLayer, PlayLayer) {
 
     bool init(GJGameLevel* level, bool dontCreateObjects) {
         if (!PlayLayer::init(level, dontCreateObjects)) return false;
-        g_keyJump = g_keyLeft = g_keyRight = false;
+        g_keyJump = g_keyLeft = g_keyRight = g_keyJump2 = false;
         if (auto ov = Overlay::create()) this->addChild(ov, 1000);
         this->updateBestMarker();
         return true;
@@ -183,11 +184,17 @@ class $modify(OVPlayLayer, PlayLayer) {
     }
 };
 
-// 押しているキーを覚える（P1 だけ）
+// 押しているジャンプボタン（StartPos.cpp のチェックポイントのリセットで使う）
+bool jpIsJumpHeld(bool player1) { return player1 ? g_keyJump : g_keyJump2; }
+
+// 押しているキーを覚える
 class $modify(OVBaseLayer, GJBaseGameLayer) {
     void handleButton(bool down, int button, bool isPlayer1) {
         GJBaseGameLayer::handleButton(down, button, isPlayer1);
-        if (!isPlayer1) return;
+        if (!isPlayer1) {
+            if (button == 1) g_keyJump2 = down;
+            return;
+        }
         if (button == 1) g_keyJump = down;
         else if (button == 2) g_keyLeft = down;
         else if (button == 3) g_keyRight = down;

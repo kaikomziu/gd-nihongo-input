@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.17.0",
+	"version": "v0.18.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -114,6 +114,18 @@
 			"name": "No death effect",
 			"description": "Do not show the death effect.",
 			"default": false
+		},
+		"startpos-switcher": {
+			"type": "bool",
+			"name": "StartPos switcher",
+			"description": "Press Q / E while playing to switch between the start positions in the level.",
+			"default": true
+		},
+		"checkpoint-input-fix": {
+			"type": "bool",
+			"name": "Checkpoint input fix",
+			"description": "When you respawn from a practice checkpoint, don't start in a held-button state you aren't actually pressing (stops the ship from flying up and getting stuck).",
+			"default": true
 		},
 		"font": {
 			"type": "string",

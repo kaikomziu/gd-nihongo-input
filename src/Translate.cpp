@@ -5,6 +5,7 @@
 #include <unordered_map>
 
 #include "Translate.hpp"
+#include "codec.hpp"
 
 using namespace geode::prelude;
 
@@ -12,6 +13,121 @@ namespace {
 
 // 完全一致で置き換える表（英語 → 日本語）
 std::pair<char const*, char const*> const kDict[] = {
+    // ---- Geode（MOD 一覧・MOD の画面） ----
+    {"Geode", "Geode"},
+    {"Geode Mods", "Geode の MOD"},
+    {"Mods", "MOD"},
+    {"Installed", "インストール済み"},
+    {"Not Installed", "未インストール"},
+    {"Install", "インストール"},
+    {"Uninstall", "アンインストール"},
+    {"Get", "入手"},
+    {"Recommended", "おすすめ"},
+    {"Recommended by ", "おすすめ: "},
+    {"From Developer", "同じ開発者"},
+    {"Developer", "開発者"},
+    {"Developers", "開発者"},
+    {"Developer Name", "開発者名"},
+    {"About", "このMODについて"},
+    {"Details", "詳細"},
+    {"Changelog", "更新履歴"},
+    {"Tags", "タグ"},
+    {"Category", "カテゴリ"},
+    {"Dependencies", "必要なMOD"},
+    {"Missing dependencies", "必要なMODが足りません"},
+    {"Incompatibilities", "相性の悪いMOD"},
+    {"Restart", "再起動"},
+    {"Restart Now", "今すぐ再起動"},
+    {"Restart Required", "再起動が必要です"},
+    {"Restart Geometry Dash", "Geometry Dash を再起動"},
+    {"Restarting...", "再起動中..."},
+    {"Re-Enable", "再び有効にする"},
+    {"Re-Disable", "再び無効にする"},
+    {"Enabled Only", "有効なものだけ"},
+    {"Enabled First", "有効なものを先に"},
+    {"Update All", "すべて更新"},
+    {"Update Found", "更新があります"},
+    {"Up to Date!", "最新です！"},
+    {"No Updates Found", "更新はありません"},
+    {"Show Updates", "更新を表示"},
+    {"Hide Updates", "更新を隠す"},
+    {"Show Update", "更新を表示"},
+    {"Hide Update", "更新を隠す"},
+    {"Checking for updates", "更新を確認中"},
+    {"There is an update available!", "更新があります！"},
+    {"Outdated", "古いバージョン"},
+    {"Deprecated", "非推奨"},
+    {"Unsupported", "非対応"},
+    {"Unavailable", "使えません"},
+    {"Universal", "共通"},
+    {"Paid Content", "有料コンテンツ"},
+    {"Search Mods", "MODを検索"},
+    {"Search Filters", "検索フィルター"},
+    {"Search Sorting", "並び順"},
+    {"Search settings...", "設定を検索..."},
+    {"Search keybinds...", "キー割り当てを検索..."},
+    {"Most Downloads", "ダウンロード数順"},
+    {"Recently Updated", "最近更新"},
+    {"Recently Published", "最近公開"},
+    {"Recently Installed", "最近インストール"},
+    {"Recently installed", "最近インストール"},
+    {"Released", "公開日"},
+    {"Updated", "更新日"},
+    {"Updated at", "更新日"},
+    {"No mods found :(", "MODが見つかりません :("},
+    {"No description provided", "説明はありません"},
+    {"No changelog provided", "更新履歴はありません"},
+    {"No tags found", "タグはありません"},
+    {"Loading mod...", "MODを読み込み中..."},
+    {"Mod has been installed", "MODをインストールしました"},
+    {"Mod has been uninstalled", "MODをアンインストールしました"},
+    {"Mod Uninstalled", "MODをアンインストールしました"},
+    {"Error Loading Mod", "MODの読み込みエラー"},
+    {"Error loading mods", "MODの読み込みエラー"},
+    {"Error Toggling Mod", "MODの切り替えエラー"},
+    {"Error Uninstalling", "アンインストールのエラー"},
+    {"Error Uninstalling Mod", "MODのアンインストールのエラー"},
+    {"Invalid mods", "壊れたMOD"},
+    {"Show Errors", "エラーを表示"},
+    {"Show Errors Only", "エラーだけ表示"},
+    {"Hide Errors Only", "エラーだけ表示をやめる"},
+    {"Safe Mode Enabled", "セーフモード中"},
+    {"Confirm Install", "インストールの確認"},
+    {"Download Errors", "ダウンロードのエラー"},
+    {"Preparing", "準備中"},
+    {"Preparing Download...", "ダウンロードの準備中..."},
+    {"Cancelled", "キャンセルしました"},
+    {"Cancelled!", "キャンセルしました！"},
+    {"Dismiss", "閉じる"},
+    {"Discard", "破棄"},
+    {"Unsaved Changes", "保存していない変更"},
+    {"No changes have been made.", "変更はありません。"},
+    {"Are you sure you want to do this?", "本当にしますか？"},
+    {"Hold Up!", "ちょっと待って！"},
+    {"Reset All", "すべてリセット"},
+    {"Open Folder", "フォルダを開く"},
+    {"Clear Caches", "キャッシュを消去"},
+    {"Manage", "管理"},
+    {"Mod Keybinds", "MODのキー割り当て"},
+    {"Press a key...", "キーを押してください..."},
+    {"Select Color", "色を選ぶ"},
+    {"Select All", "すべて選択"},
+    {"Selected", "選択中"},
+    {"Unselected", "未選択"},
+    {"Join Discord", "Discord に参加"},
+    {"Join", "参加"},
+    {"Switch Theme", "テーマを切り替え"},
+    {"Go to Page", "ページへ移動"},
+    {"Enable the mod to use these buttons", "このボタンを使うにはMODを有効にしてください"},
+    {"Delete the Mod's save data", "MODのセーブデータを削除"},
+    {"No File Selected", "ファイルが選ばれていません"},
+    {"No Folder Selected", "フォルダが選ばれていません"},
+    {"Small", "小"},
+    {"Big", "大"},
+    {"Large", "大"},
+    {"Huge", "特大"},
+    {"Text", "テキスト"},
+
     // ---- 共通のボタン・言葉 ----
     {"OK", "OK"},
     {"Ok", "OK"},
@@ -546,6 +662,16 @@ bool allDigits(std::string_view s) {
 } // namespace
 
 namespace jp {
+
+std::vector<char32_t> dictChars() {
+    std::vector<char32_t> out;
+    auto add = [&](char const* s) {
+        for (char32_t c : jp::fromUtf8(s)) out.push_back(c);
+    };
+    for (auto const& [en, ja] : kDict) add(ja);
+    for (auto const& [en, ja] : kLabels) add(ja);
+    return out;
+}
 
 bool translateEnabled() {
     return Mod::get()->getSettingValue<bool>("translate");

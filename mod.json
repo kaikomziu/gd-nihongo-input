@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.7.0",
+	"version": "v0.8.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -22,7 +22,7 @@
 		"translate": {
 			"type": "bool",
 			"name": "Japanese UI",
-			"description": "Translate Geometry Dash menus and buttons into Japanese. Also switches the karuwaka menu (F2) to Japanese.",
+			"description": "Translate Geometry Dash and Geode menus and buttons into Japanese. Also switches the karuwaka menu (F2) to Japanese.",
 			"default": false
 		},
 		"font": {

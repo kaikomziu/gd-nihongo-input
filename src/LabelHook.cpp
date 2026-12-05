@@ -365,6 +365,9 @@ void retranslateTree(CCNode* node) {
     if (auto label = typeinfo_cast<CCLabelBMFont*>(node)) {
         static_cast<JPLabel*>(label)->jpRetranslate();
     }
+    else {
+        jpRetranslateGeodeLabel(node);
+    }
     if (auto children = node->getChildren()) {
         for (auto child : CCArrayExt<CCNode*>(children)) retranslateTree(child);
     }

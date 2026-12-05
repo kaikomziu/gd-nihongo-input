@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace jp {
 
@@ -12,7 +13,14 @@ std::optional<std::string> translateUi(std::string_view en);
 // 「日本語化」が ON か
 bool translateEnabled();
 
+// 辞書の日本語で使っている文字の一覧（Geode 用の日本語フォントを作るときに使う）
+std::vector<char32_t> dictChars();
+
 } // namespace jp
 
 // 今の画面のラベルを、日本語化の設定に合わせて書き直す（LabelHook.cpp）
 void jpRetranslateScene();
+
+namespace cocos2d { class CCNode; }
+// Geode のラベル（geode::Label）を作り直す（GeodeHook.cpp）
+void jpRetranslateGeodeLabel(cocos2d::CCNode* node);

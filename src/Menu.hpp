@@ -9,5 +9,8 @@ void jpCheckUpdate(bool manual);
 // 練習モードの曲の設定を、遊んでいる最中のレベルに反映する（PracticeMusic.cpp）
 void jpApplyPracticeMusic();
 
+// 当たり判定の設定を、遊んでいる最中のレベルに反映する（Hitbox.cpp）
+void jpApplyHitboxes();
+
 // 「日本語入力」の設定が変わったとき、いま選んでいる入力欄に反映する（InputHook.cpp）
 void jpApplyImeSetting();

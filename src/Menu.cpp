@@ -37,7 +37,7 @@ constexpr std::array<char const*, 5> kFonts{
     "Meiryo", "Yu Gothic UI", "BIZ UDGothic", "MS Gothic", "Meiryo UI",
 };
 
-enum class Tab { General, Display, Friends, About };
+enum class Tab { General, Display, Play, Friends, About };
 
 // 角の丸い板（暗い半透明）
 NineSlice* panel(float w, float h, GLubyte opacity, ccColor3B color = {0, 0, 0}) {
@@ -113,6 +113,7 @@ protected:
         Item const items[] = {
             {Tab::General, "一般", "General"},
             {Tab::Display, "表示", "Display"},
+            {Tab::Play, "プレイ", "Gameplay"},
             {Tab::Friends, "フレンド", "Friends"},
             {Tab::About, "情報", "About"},
         };
@@ -120,7 +121,7 @@ protected:
         float y = kHeight - kPad - 70.f;
         for (auto const& it : items) {
             bool sel = it.tab == m_tab;
-            float w = kSideW - 12.f, hh = 30.f;
+            float w = kSideW - 12.f, hh = 26.f;
 
             auto node = CCNode::create();
             node->setContentSize({w, hh});
@@ -149,7 +150,7 @@ protected:
             btn->m_scaleMultiplier = 1.03f;
             btn->setPosition({kPad + 6.f + w / 2, y});
             menu->addChild(btn);
-            y -= hh + 6.f;
+            y -= hh + 4.f;
         }
 
         // 下: F2 の案内
@@ -183,6 +184,7 @@ protected:
         switch (m_tab) {
             case Tab::General: this->buildGeneral(menu); break;
             case Tab::Display: this->buildDisplay(menu); break;
+            case Tab::Play: this->buildPlay(menu); break;
             case Tab::Friends: this->buildFriends(menu); break;
             case Tab::About: this->buildAbout(menu); break;
         }
@@ -271,8 +273,51 @@ protected:
             tr("入力欄で IME（日本語入力）を\n使えるようにします。", "Use the IME (Japanese input)\nin text fields."));
         this->checkRow(menu, 2, "update-check", tr("更新を確認", "Update check"),
             tr("起動したとき、GitHub に\n新しいバージョンがあるか確認します。", "Check GitHub for a new\nversion when the game starts."));
-        this->checkRow(menu, 3, "practice-music", tr("練習で本来の曲", "Practice: real song"),
+    }
+
+    // プレイ: 当たり判定（チェックすると「練習モードでのみ」が下に開く）、練習で本来の曲
+    void buildPlay(CCMenu* menu) {
+        this->heading(tr("プレイ", "Gameplay"), kHeight - kPad - 20.f);
+        this->checkRow(menu, 0, "show-hitboxes", tr("当たり判定を表示", "Show hitboxes"),
+            tr("プレイ中に当たり判定を\n表示します。", "Show hitboxes\nwhile playing."));
+        this->checkRow(menu, 1, "practice-music", tr("練習で本来の曲", "Practice: real song"),
             tr("練習モードでも、練習用の曲ではなく\nレベル本来の曲を流します。", "Play the level's own song\nin practice mode."));
+
+        if (Mod::get()->getSettingValue<bool>("show-hitboxes")) {
+            this->subRow(menu, cell(0), "hitboxes-practice-only", tr("練習モードでのみ表示", "Practice mode only"));
+        }
+    }
+
+    // 親の項目の下に開く子の項目（プルダウン風）
+    void subRow(CCMenu* menu, CCPoint parent, char const* setting, char const* label) {
+        float colW = (bodyW() - 16.f) / 2;
+        float x = parent.x + 22.f, y = parent.y - 30.f;
+
+        // 親からつながる線と、開いた板
+        auto line = CCLayerColor::create({255, 255, 255, 90}, 2.f, 18.f);
+        line->setPosition({parent.x + 15.f, y});
+        m_body->addChild(line);
+        auto plate = panel(colW - 20.f, 24.f, 90, {30, 30, 40});
+        plate->setPosition({x, y - 12.f});
+        m_body->addChild(plate);
+        auto bar = CCLayerColor::create({kAccent.r, kAccent.g, kAccent.b, 255}, 3.f, 16.f);
+        bar->setPosition({x + 3.f, y - 8.f});
+        m_body->addChild(bar);
+
+        auto off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
+        auto on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+        auto toggler = CCMenuItemToggler::create(off, on, this, menu_selector(KaruwakaMenu::onCheck));
+        toggler->setScale(0.5f);
+        toggler->toggle(Mod::get()->getSettingValue<bool>(setting));
+        toggler->setUserObject(CCString::create(setting));
+        toggler->setPosition({x + 20.f, y});
+        menu->addChild(toggler);
+
+        auto text = CCLabelBMFont::create(label, "bigFont.fnt");
+        text->setAnchorPoint({0.f, 0.5f});
+        fitWidth(text, colW - 60.f, 0.34f);
+        text->setPosition({x + 34.f, y});
+        m_body->addChild(text);
     }
 
     void buildDisplay(CCMenu* menu) {
@@ -335,6 +380,13 @@ protected:
 
         if (setting == "ime") {
             jpApplyImeSetting();
+        }
+        else if (setting == "show-hitboxes" || setting == "hitboxes-practice-only") {
+            jpApplyHitboxes();
+            // 「当たり判定を表示」を切り替えたら、子の項目を開く・閉じる
+            if (setting == "show-hitboxes") {
+                Loader::get()->queueInMainThread([self = Ref(this)] { self->buildBody(); });
+            }
         }
         else if (setting == "practice-music") {
             jpApplyPracticeMusic();

@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.11.0",
+	"version": "v0.12.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -35,6 +35,18 @@
 			"type": "bool",
 			"name": "Normal music in practice",
 			"description": "Play the level's own song in practice mode instead of the practice music.",
+			"default": false
+		},
+		"show-hitboxes": {
+			"type": "bool",
+			"name": "Show hitboxes",
+			"description": "Show hitboxes while playing.",
+			"default": false
+		},
+		"hitboxes-practice-only": {
+			"type": "bool",
+			"name": "Hitboxes: practice only",
+			"description": "Show hitboxes only in practice mode.",
 			"default": false
 		},
 		"font": {

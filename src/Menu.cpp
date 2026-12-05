@@ -74,6 +74,9 @@ ToggleDef const kToggles[] = {
     {"auto-song-download", Tab::General, "レベル画面", "Level page", "曲の自動ダウンロード", "Auto song download",
      "レベル画面を開いたら曲と効果音を自動でダウンロード", "Download the song and SFX when you open a level"},
 
+    {"discord-status", Tab::General, "Discord", "Discord", "Discord のステータス表示", "Discord status",
+     "いま遊んでいるレベルを Discord のステータスに出す", "Show the level you're playing on Discord"},
+
     {"outline", Tab::Display, "日本語の文字", "Japanese text", "黒いフチ", "Outline",
      "日本語の文字に黒いフチを付ける", "Draw a black outline around Japanese text"},
 
@@ -108,6 +111,9 @@ ToggleDef const kToggles[] = {
      "プレイ中に Q / E で開始位置を前・次に切り替える", "Press Q / E to switch start positions"},
     {"smart-startpos", Tab::Play, "開始位置", "Start position", "スマート開始位置", "Smart StartPos",
      "ゲームモード・速さ・重力などを手前のポータルに合わせる", "Match gamemode, speed, gravity to the portals"},
+
+    {"auto-screenshot", Tab::Play, "スクリーンショット", "Screenshots", "クリア時に自動スクショ", "Auto screenshot on clear",
+     "クリアした瞬間の画面を PNG で保存する", "Save a PNG when you beat a level"},
 
     {"no-slider-limit", Tab::Play, "エディター", "Editor", "スライダー制限なし", "No slider limit",
      "スライダーをいつもの最小・最大より先まで動かせる", "Let sliders go past their min and max"},
@@ -607,6 +613,13 @@ protected:
         this->buttonRow({{tr("隠れた名作ガチャ", "Hidden Gems"), menu_selector(KaruwakaMenu::onGems)}}, "GJ_button_01.png");
 
         this->listFromTable(Tab::General);
+        this->text(tr("Discord の表示には「アプリケーション ID」が必要です。\nDiscord Developer Portal でアプリを作り、その ID を入れてください。",
+                      "Discord status needs an application ID.\nCreate an app in the Discord Developer Portal and enter its ID."), 0.45f, kSubText);
+        this->buttonRow({{tr("ID を入力（Geode の設定）", "Enter ID (Geode settings)"), menu_selector(KaruwakaMenu::onModSettings)}});
+
+        this->section(tr("記録", "Stats"));
+        this->text(jpStatsSummary(), 0.5f, {220, 220, 230});
+        this->buttonRow({{tr("スクショのフォルダを開く", "Open screenshot folder"), menu_selector(KaruwakaMenu::onShotFolder)}});
 
         this->section(tr("メニュー", "Menu"));
         this->stepper(tr("メニューを開くキー", "Menu key"), tr("karuwaka menu を開く・閉じるキー", "Key to open / close karuwaka menu"),
@@ -1022,6 +1035,9 @@ protected:
                 Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             }
         }
+        else if (setting == "discord-status") {
+            jpRefreshDiscord();
+        }
         else if (setting == "practice-music") {
             jpApplyPracticeMusic();
         }
@@ -1074,6 +1090,8 @@ protected:
     void onCheckUpdate(CCObject*) { jpCheckUpdate(true); }
 
     void onGems(CCObject*) { jpOpenGems(); }
+    void onShotFolder(CCObject*) { jpOpenScreenshotFolder(); }
+    void onModSettings(CCObject*) { geode::openSettingsPopup(Mod::get()); }
 
     void onGithub(CCObject*) {
         utils::web::openLinkInBrowser("https://github.com/kaikomziu/gd-nihongo-input");

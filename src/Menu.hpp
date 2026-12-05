@@ -6,6 +6,14 @@ void jpOpenMenu();
 // 隠れた名作ガチャ（Gems.cpp）
 void jpOpenGems();
 
+// 記録のまとめ・スクショのフォルダ（Stats.cpp）
+#include <string>
+std::string jpStatsSummary();
+void jpOpenScreenshotFolder();
+
+// Discord のステータスを今の設定で送り直す（Discord.cpp）
+void jpRefreshDiscord();
+
 // メニューを開くキーか（設定「menu-key」、初期値 F2）
 #include <Geode/cocos/robtop/keyboard_dispatcher/CCKeyboardDelegate.h>
 bool jpIsMenuKey(cocos2d::enumKeyCodes key);

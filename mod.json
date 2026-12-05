@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.21.0",
+	"version": "v0.22.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -138,6 +138,24 @@
 			"name": "Auto song download",
 			"description": "Automatically download the song and SFX when you open a level page.",
 			"default": true
+		},
+		"auto-screenshot": {
+			"type": "bool",
+			"name": "Auto screenshot on clear",
+			"description": "Save a screenshot when you beat a level (in the mod's save folder, screenshots).",
+			"default": false
+		},
+		"discord-status": {
+			"type": "bool",
+			"name": "Discord status",
+			"description": "Show the level you are playing in your Discord status. Needs a Discord application ID below.",
+			"default": false
+		},
+		"discord-client-id": {
+			"type": "string",
+			"name": "Discord application ID",
+			"description": "Application ID from the Discord Developer Portal (the app name is shown as 'Playing ...').",
+			"default": ""
 		},
 		"font": {
 			"type": "string",

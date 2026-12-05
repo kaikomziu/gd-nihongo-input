@@ -9,6 +9,9 @@
 
 using namespace geode::prelude;
 
+// あなたの記録（Stats.cpp）
+std::string jpLevelStatsLine(GJGameLevel* level);
+
 namespace {
 
 bool ja() { return Mod::get()->getSettingValue<bool>("translate"); }
@@ -58,6 +61,7 @@ std::string levelDetails(GJGameLevel* l) {
     if (!std::string(l->m_uploadDate).empty()) s += fmt::format("{}: {}\n", tr("アップロード", "Uploaded"), std::string(l->m_uploadDate));
     if (!std::string(l->m_updateDate).empty()) s += fmt::format("{}: {}\n", tr("更新", "Updated"), std::string(l->m_updateDate));
     if (l->m_twoPlayerMode) s += tr("2 人用\n", "Two player\n");
+    if (auto mine = jpLevelStatsLine(l); !mine.empty()) s += mine + "\n";
     if (!s.empty() && s.back() == '\n') s.pop_back();
     return s;
 }

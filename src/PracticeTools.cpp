@@ -12,6 +12,9 @@
 
 using namespace geode::prelude;
 
+// スピードハックが効いているか（Extras.cpp）
+bool jpSpeedhackActive();
+
 namespace {
 
 // 開始位置より前（左）にある、決まった種類のポータルのうち一番近いもの
@@ -138,6 +141,12 @@ class $modify(PTPlayLayer, PlayLayer) {
         PlayLayer::loadFromCheckpoint(cp);
     }
 
+    // スピードハックを使ったら、その挑戦は記録しない
+    void postUpdate(float dt) {
+        PlayLayer::postUpdate(dt);
+        if (jpSpeedhackActive()) m_fields->noclipUsed = true;
+    }
+
     // ---------- Noclip（壁抜け） ----------
     void destroyPlayer(PlayerObject* player, GameObject* obj) {
         // GD の不正検出用のトゲだけは本来どおりにする
@@ -152,7 +161,7 @@ class $modify(PTPlayLayer, PlayLayer) {
         if (m_fields->noclipUsed) {
             // Noclip を使った挑戦は記録に残さない（練習クリアとして終える）
             m_isPracticeMode = true;
-            log::info("Noclip を使ったので、このクリアは記録しません");
+            log::info("Noclip かスピードハックを使ったので、このクリアは記録しません");
             PlayLayer::levelComplete();
             return;
         }

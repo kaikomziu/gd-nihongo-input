@@ -248,6 +248,10 @@ public:
 
 class $modify(LTLevelInfoLayer, LevelInfoLayer) {
     bool init(GJGameLevel* level, bool challenge) {
+        // 自動 LDM: 低画質モードがあるレベルは、最初から低画質モードを ON にする
+        if (level && level->m_lowDetailMode && Mod::get()->getSettingValue<bool>("auto-ldm")) {
+            level->m_lowDetailModeToggled = true;
+        }
         if (!LevelInfoLayer::init(level, challenge)) return false;
         auto win = CCDirector::sharedDirector()->getWinSize();
 

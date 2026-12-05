@@ -74,9 +74,13 @@ ToggleDef const kToggles[] = {
     {"auto-song-download", Tab::General, "レベル画面", "Level page", "曲の自動ダウンロード", "Auto song download",
      "レベル画面を開いたら曲と効果音を自動でダウンロード", "Download the song and SFX when you open a level"},
 
+    {"auto-ldm", Tab::General, "レベル画面", "Level page", "自動で低画質モード", "Auto low detail mode",
+     "低画質モードがあるレベルは最初から ON にする", "Turn on LDM automatically when a level has it"},
     {"discord-status", Tab::General, "Discord", "Discord", "Discord のステータス表示", "Discord status",
      "いま遊んでいるレベルを Discord のステータスに出す", "Show the level you're playing on Discord"},
 
+    {"icon-hack", Tab::Display, "アイコン", "Icons", "アイコンハック", "Icon hack",
+     "まだ手に入れていないアイコンや色も選べる", "Use icons and colors you haven't unlocked"},
     {"outline", Tab::Display, "日本語の文字", "Japanese text", "黒いフチ", "Outline",
      "日本語の文字に黒いフチを付ける", "Draw a black outline around Japanese text"},
 
@@ -84,6 +88,8 @@ ToggleDef const kToggles[] = {
      "プレイ中に当たり判定を表示する", "Show hitboxes while playing"},
     {"hitboxes-practice-only", Tab::Play, "表示", "Display", "練習モードでのみ表示", "Practice mode only",
      "当たり判定を練習モードのときだけ出す", "Only show hitboxes in practice mode", "show-hitboxes"},
+    {"always-trail", Tab::Play, "表示", "Display", "トレイルを常に表示", "Always show trail",
+     "プレイヤーの軌跡をいつも出す", "Always draw the player's trail"},
     {"accurate-percent", Tab::Play, "表示", "Display", "細かい％表示", "Accurate percentage",
      "パーセントを小数点第二位まで表示（例: 45.67%）", "Show two decimals (e.g. 45.67%)"},
     {"show-fps", Tab::Play, "表示", "Display", "FPS 表示", "Show FPS",
@@ -125,6 +131,8 @@ ToggleDef const kToggles[] = {
     {"editor-clipboard", Tab::Play, "エディター", "Editor", "コピペ拡張", "Clipboard copy/paste",
      "Ctrl+Shift+C / V で PC のクリップボード経由でコピペ", "Ctrl+Shift+C / V through the PC clipboard"},
 
+    {"speedhack", Tab::Play, "チート", "Cheats", "スピードハック", "Speedhack",
+     "ゲームの速さを変える（下で速さを選ぶ）。記録に残らない", "Change game speed (set below). Not recorded"},
     {"noclip", Tab::Play, "チート", "Cheats", "Noclip（壁抜け）", "Noclip",
      "当たっても死なない。助かった挑戦は記録に残らない", "You won't die. Saved runs are not recorded"},
 };
@@ -652,6 +660,8 @@ protected:
 
     void listPlay() {
         this->listFromTable(Tab::Play);
+        this->stepper(tr("スピード", "Speed"), tr("スピードハックの速さ（1.00 がふつう）", "Speedhack speed (1.00 = normal)"),
+            fmt::format("x{:.2f}", Mod::get()->getSettingValue<double>("speed")), 3);
         this->section(tr("エディターのメモ", "Editor notes"));
         this->text(tr("レベルごとにメモを残せます。エディターで Ctrl+Shift+M か、\nエディターのポーズ画面の「メモ」から開けます。",
                       "Keep notes per level. Open with Ctrl+Shift+M in the editor\nor the Notes button in the editor pause menu."), 0.45f, kSubText);
@@ -1069,6 +1079,13 @@ protected:
         int tag = static_cast<CCNode*>(sender)->getTag();
         int dir = (tag % 2) ? 1 : -1;
         auto mod = Mod::get();
+        if (tag / 2 == 3) {
+            double v = mod->getSettingValue<double>("speed") + dir * (mod->getSettingValue<double>("speed") < 1.0 || (dir < 0 && mod->getSettingValue<double>("speed") <= 1.0) ? 0.05 : 0.1);
+            v = std::clamp(std::round(v * 100.0) / 100.0, 0.1, 3.0);
+            mod->setSettingValue<double>("speed", v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
         if (tag / 2 == 2) {
             auto cur = menuKeyName();
             int n = int(std::size(kMenuKeys)), i = 0;

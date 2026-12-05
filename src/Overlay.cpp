@@ -8,6 +8,9 @@
 
 using namespace geode::prelude;
 
+// スピードハックが効いているか（Extras.cpp）
+bool jpSpeedhackActive();
+
 namespace {
 
 bool setting(char const* key) { return Mod::get()->getSettingValue<bool>(key); }
@@ -87,7 +90,7 @@ public:
     void refresh() {
         m_fps->setVisible(setting("show-fps"));
         m_keys->setVisible(setting("show-keys"));
-        m_safe->setVisible(setting("noclip"));
+        m_safe->setVisible(setting("noclip") || jpSpeedhackActive());
     }
 
     void update(float dt) override {

@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.16.1",
+	"version": "v0.17.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -77,6 +77,42 @@
 			"type": "bool",
 			"name": "Noclip",
 			"description": "You don't die when you hit obstacles. Runs where noclip saved you are not recorded (they end as a practice completion).",
+			"default": false
+		},
+		"show-fps": {
+			"type": "bool",
+			"name": "Show FPS",
+			"description": "Show the frame rate in the top left while playing.",
+			"default": false
+		},
+		"show-keys": {
+			"type": "bool",
+			"name": "Show inputs",
+			"description": "Show which buttons (left, jump, right) you are pressing.",
+			"default": false
+		},
+		"best-marker": {
+			"type": "bool",
+			"name": "Best marker",
+			"description": "Show your best percentage as a line on the progress bar.",
+			"default": false
+		},
+		"death-markers": {
+			"type": "bool",
+			"name": "Death markers",
+			"description": "Mark where you died in the level.",
+			"default": false
+		},
+		"instant-respawn": {
+			"type": "bool",
+			"name": "Instant respawn",
+			"description": "Respawn right after you die.",
+			"default": false
+		},
+		"no-death-effect": {
+			"type": "bool",
+			"name": "No death effect",
+			"description": "Do not show the death effect.",
 			"default": false
 		},
 		"font": {

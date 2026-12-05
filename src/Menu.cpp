@@ -445,6 +445,21 @@ protected:
         this->toggle("accurate-percent", tr("細かい％表示", "Accurate percentage"),
             tr("パーセントを小数点第二位まで表示（例: 45.67%）", "Show two decimals (e.g. 45.67%)"));
 
+        this->toggle("show-fps", tr("FPS 表示", "Show FPS"),
+            tr("プレイ中、左上に FPS を表示する", "Show the frame rate in the top left"));
+        this->toggle("show-keys", tr("押しているキーを表示", "Show inputs"),
+            tr("左下に ←・クリック・→ のどれを押しているか表示", "Show left / jump / right at the bottom left"));
+        this->toggle("best-marker", tr("ベストの位置の線", "Best marker"),
+            tr("進行バーの上に自己ベストの位置を線で出す", "Show your best % as a line on the progress bar"));
+        this->toggle("death-markers", tr("死んだ位置の表示", "Death markers"),
+            tr("このレベルで死んだ場所に × の印を置く", "Mark where you died with an ×"));
+
+        this->section(tr("死んだとき", "On death"));
+        this->toggle("instant-respawn", tr("すぐリスポーン", "Instant respawn"),
+            tr("死んだらすぐにやり直す", "Respawn right after you die"));
+        this->toggle("no-death-effect", tr("死亡エフェクトなし", "No death effect"),
+            tr("死んだときの爆発のエフェクトを出さない", "Don't show the death explosion"));
+
         this->section(tr("練習", "Practice"));
         this->toggle("practice-music", tr("練習で本来の曲", "Real song in practice"),
             tr("練習モードでもレベル本来の曲を流す", "Play the level's own song in practice mode"));

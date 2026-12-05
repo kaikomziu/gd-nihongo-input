@@ -77,6 +77,10 @@ ToggleDef const kToggles[] = {
 
     {"thumbnails", Tab::Level, "レベル画面", "Level page", "レベルのサムネイル", "Level thumbnails",
      "遊んだレベルの画面を撮って、一覧・レベル画面・プレビューに出す", "Snap levels you play; show them in lists and pages"},
+    {"thumbnails-download", Tab::Level, "レベル画面", "Level page", "みんなのサムネイルを使う", "Use shared thumbnails",
+     "遊んでいないレベルも、ほかの人が撮った画像を取ってきて出す", "Show thumbnails other players took", "thumbnails"},
+    {"thumbnails-share", Tab::Level, "レベル画面", "Level page", "自分のサムネイルを共有", "Share my thumbnails",
+     "撮ったレベルの画面をサーバーに送って、みんなが見られるようにする", "Send your snaps so others can see them", "thumbnails"},
     {"auto-ldm", Tab::Level, "レベル画面", "Level page", "自動で低画質モード", "Auto low detail mode",
      "低画質モードがあるレベルは最初から ON にする", "Turn on LDM automatically when a level has it"},
     {"discord-status", Tab::General, "Discord", "Discord", "Discord のステータス表示", "Discord status",

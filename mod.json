@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.29.0",
+	"version": "v0.30.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -241,6 +241,18 @@
 			"type": "bool",
 			"name": "Level thumbnails",
 			"description": "Take a thumbnail of levels you play and show it in level lists, the level page and Preview.",
+			"default": true
+		},
+		"thumbnails-download": {
+			"type": "bool",
+			"name": "Download shared thumbnails",
+			"description": "Show thumbnails other karuwaka super mod++ players took, for levels you haven't played.",
+			"default": true
+		},
+		"thumbnails-share": {
+			"type": "bool",
+			"name": "Share my thumbnails",
+			"description": "Send thumbnails you take to the karuwaka super mod++ server so other players can see them (only the level screenshot is sent).",
 			"default": true
 		},
 		"font": {

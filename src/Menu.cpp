@@ -289,6 +289,12 @@ protected:
         this->checkRow(menu, 5, "practice-complete", tr("練習の一発クリア", "Practice 1-run"),
             tr("練習モードでも、0% から\nチェックポイントを使わずに\n一回でクリアしたら\n通常のクリアにします。\n\nアイデア元: QOLMOD（TheSillyDoggo）", "In practice mode, a clear from 0%\nin one run without checkpoints\ncounts as a normal completion.\n\nIdea from QOLMod (TheSillyDoggo)"));
 
+        // 左の列の 3 段目から（2 段目は当たり判定の子の項目が開く場所）
+        this->checkRow(menu, 4, "accurate-percent", tr("細かい％表示", "Accurate %"),
+            tr("プレイ中のパーセントを\n小数点第二位まで表示します。\n（例: 45.67%）", "Show the progress percentage\nwith two decimals (e.g. 45.67%)."));
+        this->checkRow(menu, 6, "no-slider-limit", tr("スライダー制限なし", "No slider limit"),
+            tr("エディターのスライダーを、\nいつもの最小・最大より\n先まで動かせるようにします。", "Let editor sliders go past\ntheir usual min and max."));
+
         if (Mod::get()->getSettingValue<bool>("show-hitboxes")) {
             this->subRow(menu, cell(0), "hitboxes-practice-only", tr("練習モードでのみ表示", "Practice mode only"));
         }
@@ -398,7 +404,8 @@ protected:
         else if (setting == "practice-music") {
             jpApplyPracticeMusic();
         }
-        else if (setting == "smart-startpos" || setting == "practice-complete") {
+        else if (setting == "smart-startpos" || setting == "practice-complete"
+                 || setting == "accurate-percent" || setting == "no-slider-limit") {
             // 次にレベルに入ったとき・次のクリアから効く
         }
         else if (setting == "update-check") {

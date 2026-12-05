@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.13.0",
+	"version": "v0.14.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -59,6 +59,18 @@
 			"type": "bool",
 			"name": "Practice one-run completion",
 			"description": "If you beat a level in practice mode in one run from 0% without using checkpoints, count it as a normal completion. Idea from QOLMod by TheSillyDoggo.",
+			"default": false
+		},
+		"accurate-percent": {
+			"type": "bool",
+			"name": "Accurate percentage",
+			"description": "Show the level progress percentage with two decimal places (e.g. 45.67%).",
+			"default": false
+		},
+		"no-slider-limit": {
+			"type": "bool",
+			"name": "No slider limit (editor)",
+			"description": "Let sliders in the editor go past their usual minimum and maximum.",
 			"default": false
 		},
 		"font": {

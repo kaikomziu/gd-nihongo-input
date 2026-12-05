@@ -295,6 +295,9 @@ protected:
         this->checkRow(menu, 6, "no-slider-limit", tr("スライダー制限なし", "No slider limit"),
             tr("エディターのスライダーを、\nいつもの最小・最大より\n先まで動かせるようにします。", "Let editor sliders go past\ntheir usual min and max."));
 
+        this->checkRow(menu, 7, "noclip", tr("Noclip（壁抜け）", "Noclip"),
+            tr("障害物に当たっても死ななくなります。\nNoclip で助かった挑戦は、\nクリアしても記録に残りません\n（練習クリア扱い）。", "You won't die when hitting obstacles.\nRuns saved by noclip are not\nrecorded (practice completion)."));
+
         if (Mod::get()->getSettingValue<bool>("show-hitboxes")) {
             this->subRow(menu, cell(0), "hitboxes-practice-only", tr("練習モードでのみ表示", "Practice mode only"));
         }
@@ -405,7 +408,7 @@ protected:
             jpApplyPracticeMusic();
         }
         else if (setting == "smart-startpos" || setting == "practice-complete"
-                 || setting == "accurate-percent" || setting == "no-slider-limit") {
+                 || setting == "accurate-percent" || setting == "no-slider-limit" || setting == "noclip") {
             // 次にレベルに入ったとき・次のクリアから効く
         }
         else if (setting == "update-check") {

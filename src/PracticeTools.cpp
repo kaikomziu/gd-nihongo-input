@@ -1,7 +1,9 @@
-// スマートスタートポジションと、練習モードの一発クリア
+// スマートスタートポジション、練習モードの一発クリア、Noclip（壁抜け）
 //
-// どちらも QOLMOD（TheSillyDoggo 作）にある機能をアイデア元にしている。
+// スマートスタートポジションと一発クリアは QOLMOD（TheSillyDoggo 作）にある機能をアイデア元にしている。
 // QOLMOD のコードは使わず、この MOD 用に一から書いた。
+//
+// Noclip は死なないようにする機能。使った挑戦は、クリアしても記録に残さない（練習クリア扱い）。
 #include <Geode/Geode.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 
@@ -66,6 +68,7 @@ class $modify(PTPlayLayer, PlayLayer) {
         std::vector<Marker> modes, speeds, sizes, duals, mirrors, gravity;
         std::vector<StartPosObject*> startPositions;
         bool clean = true;  // 今の挑戦は 0% から、チェックポイントを使わずに続いているか
+        bool noclipUsed = false; // 今の挑戦で Noclip が死亡を止めたか
     };
 
     // ---------- スマートスタートポジション ----------
@@ -125,6 +128,7 @@ class $modify(PTPlayLayer, PlayLayer) {
     void resetLevel() {
         // やり直しのたびに「きれいな挑戦」から始める。チェックポイントから再開したら下で取り消す
         m_fields->clean = true;
+        m_fields->noclipUsed = false;
         PlayLayer::resetLevel();
         if (m_isTestMode) m_fields->clean = false; // 開始位置からのプレイは対象外
     }
@@ -134,7 +138,24 @@ class $modify(PTPlayLayer, PlayLayer) {
         PlayLayer::loadFromCheckpoint(cp);
     }
 
+    // ---------- Noclip（壁抜け） ----------
+    void destroyPlayer(PlayerObject* player, GameObject* obj) {
+        // GD の不正検出用のトゲだけは本来どおりにする
+        if (Mod::get()->getSettingValue<bool>("noclip") && obj != m_anticheatSpike) {
+            m_fields->noclipUsed = true;
+            return;
+        }
+        PlayLayer::destroyPlayer(player, obj);
+    }
+
     void levelComplete() {
+        if (m_fields->noclipUsed) {
+            // Noclip を使った挑戦は記録に残さない（練習クリアとして終える）
+            m_isPracticeMode = true;
+            log::info("Noclip を使ったので、このクリアは記録しません");
+            PlayLayer::levelComplete();
+            return;
+        }
         bool promote = m_isPracticeMode && !m_isTestMode && m_fields->clean
             && Mod::get()->getSettingValue<bool>("practice-complete");
         if (promote) {

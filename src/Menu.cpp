@@ -246,6 +246,9 @@ protected:
         float contentH = std::max(total, viewH);
 
         m_scroll = ScrollLayer::create({viewW, viewH});
+        // Geode v6 の ScrollLayer は位置の基準が中央なので、左下を基準にする
+        m_scroll->ignoreAnchorPointForPosition(false);
+        m_scroll->setAnchorPoint({0.f, 0.f});
         m_scroll->setPosition({viewX, viewY});
         m_scroll->m_contentLayer->setContentSize({viewW, contentH});
         m_body->addChild(m_scroll);

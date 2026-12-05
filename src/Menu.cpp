@@ -3,6 +3,9 @@
 #include <Geode/binding/CCMenuItemToggler.hpp>
 #include <Geode/binding/FLAlertLayer.hpp>
 #include <Geode/ui/NineSlice.hpp>
+#include <Geode/ui/BasedButtonSprite.hpp>
+#include <Geode/modify/MenuLayer.hpp>
+#include <Geode/modify/PauseLayer.hpp>
 
 #include <Windows.h>
 
@@ -385,3 +388,48 @@ $on_mod(Loaded) {
         }
     }
 }
+
+// ---------- ホーム画面・ポーズ画面のボタン ----------
+
+namespace {
+
+// ピンクの丸に「K++」のボタン
+CCMenuItemSpriteExtra* menuButton(CCObject* target, SEL_MenuHandler cb, CircleBaseSize size) {
+    auto spr = CircleButtonSprite::createWithSprite("kmenu.png"_spr, 0.9f, CircleBaseColor::Pink, size);
+    auto btn = CCMenuItemSpriteExtra::create(spr, target, cb);
+    btn->setID("karuwaka-menu-button"_spr);
+    return btn;
+}
+
+} // namespace
+
+class $modify(KMMenuLayer, MenuLayer) {
+    bool init() {
+        if (!MenuLayer::init()) return false;
+        // 下のボタン列（実績・設定・統計…）の右に並べる
+        if (auto menu = this->getChildByID("bottom-menu")) {
+            menu->addChild(menuButton(this, menu_selector(KMMenuLayer::onKaruwakaMenu), CircleBaseSize::MediumAlt));
+            menu->updateLayout();
+        }
+        return true;
+    }
+
+    void onKaruwakaMenu(CCObject*) { jpOpenMenu(); }
+};
+
+class $modify(KMPauseLayer, PauseLayer) {
+    void customSetup() {
+        PauseLayer::customSetup();
+        // 左上の角に置く
+        auto win = CCDirector::sharedDirector()->getWinSize();
+        auto menu = CCMenu::create();
+        menu->setID("karuwaka-pause-menu"_spr);
+        menu->setPosition({0, 0});
+        auto btn = menuButton(this, menu_selector(KMPauseLayer::onKaruwakaMenu), CircleBaseSize::Small);
+        btn->setPosition({30.f, win.height - 30.f});
+        menu->addChild(btn);
+        this->addChild(menu, 10);
+    }
+
+    void onKaruwakaMenu(CCObject*) { jpOpenMenu(); }
+};

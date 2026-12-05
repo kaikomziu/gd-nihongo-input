@@ -1,4 +1,4 @@
-// karuwaka menu: F2 で開くこの MOD の設定画面
+// karuwaka menu: F2（変更可）で開くこの MOD の設定画面
 //
 // 左: タブ。右: 見出し＋「1 行 1 項目」のカードの一覧（多いときはスクロール）。
 // カードには名前と短い説明を並べ、カードのどこを押してもチェックが切り替わる。
@@ -16,7 +16,9 @@
 
 #include <Windows.h>
 
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <functional>
 #include <vector>
 
@@ -46,7 +48,108 @@ constexpr std::array<char const*, 5> kFonts{
     "Meiryo", "Yu Gothic UI", "BIZ UDGothic", "MS Gothic", "Meiryo UI",
 };
 
-enum class Tab { General, Display, Play, Friends, About };
+enum class Tab { Search, General, Display, Play, Friends, About };
+
+// チェックの項目の一覧表（タブ・見出し・名前・説明）。検索とお気に入りもこの表を使う
+struct ToggleDef {
+    char const* key;
+    Tab tab;
+    char const* secJa;
+    char const* secEn;
+    char const* ja;
+    char const* en;
+    char const* dJa;
+    char const* dEn;
+    char const* parent = nullptr; // 子の項目なら親の設定名（親が ON のときだけ出る）
+};
+
+ToggleDef const kToggles[] = {
+    {"translate", Tab::General, "言葉", "Language", "日本語化", "Japanese UI",
+     "GD と Geode のメニューやボタンを日本語にする", "Translate GD and Geode menus into Japanese"},
+    {"ime", Tab::General, "言葉", "Language", "日本語入力", "Japanese input",
+     "入力欄で IME（日本語入力）を使えるようにする", "Use the IME (Japanese input) in text fields"},
+    {"update-check", Tab::General, "アップデート", "Updates", "起動時に更新を確認", "Check for updates on start",
+     "GitHub に新しいバージョンがあれば知らせる", "Tell me when a new version is on GitHub"},
+
+    {"outline", Tab::Display, "日本語の文字", "Japanese text", "黒いフチ", "Outline",
+     "日本語の文字に黒いフチを付ける", "Draw a black outline around Japanese text"},
+
+    {"show-hitboxes", Tab::Play, "表示", "Display", "当たり判定を表示", "Show hitboxes",
+     "プレイ中に当たり判定を表示する", "Show hitboxes while playing"},
+    {"hitboxes-practice-only", Tab::Play, "表示", "Display", "練習モードでのみ表示", "Practice mode only",
+     "当たり判定を練習モードのときだけ出す", "Only show hitboxes in practice mode", "show-hitboxes"},
+    {"accurate-percent", Tab::Play, "表示", "Display", "細かい％表示", "Accurate percentage",
+     "パーセントを小数点第二位まで表示（例: 45.67%）", "Show two decimals (e.g. 45.67%)"},
+    {"show-fps", Tab::Play, "表示", "Display", "FPS 表示", "Show FPS",
+     "プレイ中、左上に FPS を表示する", "Show the frame rate in the top left"},
+    {"show-keys", Tab::Play, "表示", "Display", "押しているキーを表示", "Show inputs",
+     "左下に ←・クリック・→ のどれを押しているか表示", "Show left / jump / right at the bottom left"},
+    {"best-marker", Tab::Play, "表示", "Display", "ベストの位置の線", "Best marker",
+     "進行バーの上に自己ベストの位置を線で出す", "Show your best % as a line on the progress bar"},
+    {"death-markers", Tab::Play, "表示", "Display", "死んだ位置の表示", "Death markers",
+     "このレベルで死んだ場所に × の印を置く", "Mark where you died with an ×"},
+
+    {"instant-respawn", Tab::Play, "死んだとき", "On death", "すぐリスポーン", "Instant respawn",
+     "死んだらすぐにやり直す", "Respawn right after you die"},
+    {"no-death-effect", Tab::Play, "死んだとき", "On death", "死亡エフェクトなし", "No death effect",
+     "死んだときの爆発のエフェクトを出さない", "Don't show the death explosion"},
+
+    {"practice-music", Tab::Play, "練習", "Practice", "練習で本来の曲", "Real song in practice",
+     "練習モードでもレベル本来の曲を流す", "Play the level's own song in practice mode"},
+    {"checkpoint-input-fix", Tab::Play, "練習", "Practice", "チェックポイントの押しっぱなしリセット", "Checkpoint input fix",
+     "再開時に押しっぱなし状態で始まって詰むのを防ぐ", "Don't respawn in a stuck held-button state"},
+    {"practice-complete", Tab::Play, "練習", "Practice", "練習の一発クリア", "Practice one-run clear",
+     "0% からチェックポイントなしで一発クリアしたら通常クリア", "A clear from 0% without checkpoints counts"},
+
+    {"startpos-switcher", Tab::Play, "開始位置", "Start position", "開始位置の切り替え", "StartPos switcher",
+     "プレイ中に Q / E で開始位置を前・次に切り替える", "Press Q / E to switch start positions"},
+    {"smart-startpos", Tab::Play, "開始位置", "Start position", "スマート開始位置", "Smart StartPos",
+     "ゲームモード・速さ・重力などを手前のポータルに合わせる", "Match gamemode, speed, gravity to the portals"},
+
+    {"no-slider-limit", Tab::Play, "エディター", "Editor", "スライダー制限なし", "No slider limit",
+     "スライダーをいつもの最小・最大より先まで動かせる", "Let sliders go past their min and max"},
+
+    {"noclip", Tab::Play, "チート", "Cheats", "Noclip（壁抜け）", "Noclip",
+     "当たっても死なない。助かった挑戦は記録に残らない", "You won't die. Saved runs are not recorded"},
+};
+
+ToggleDef const* findToggle(std::string_view key) {
+    for (auto const& d : kToggles) if (key == d.key) return &d;
+    return nullptr;
+}
+
+// メニューを開くキーの候補
+struct MenuKey {
+    char const* name;
+    enumKeyCodes code;
+};
+MenuKey const kMenuKeys[] = {
+    {"F1", KEY_F1}, {"F2", KEY_F2}, {"F3", KEY_F3}, {"F4", KEY_F4}, {"F5", KEY_F5}, {"F6", KEY_F6},
+    {"F7", KEY_F7}, {"F8", KEY_F8}, {"F9", KEY_F9}, {"F10", KEY_F10}, {"F11", KEY_F11}, {"F12", KEY_F12},
+    {"Insert", KEY_Insert}, {"Home", KEY_Home}, {"End", KEY_End}, {"PageUp", KEY_PageUp}, {"PageDown", KEY_PageDown},
+};
+
+std::string menuKeyName() {
+    auto name = Mod::get()->getSettingValue<std::string>("menu-key");
+    for (auto const& k : kMenuKeys) if (name == k.name) return name;
+    return "F2";
+}
+
+// お気に入り（設定名の一覧）
+std::vector<std::string> favorites() {
+    return Mod::get()->getSavedValue<std::vector<std::string>>("favorites", {});
+}
+
+bool isFavorite(std::string const& key) {
+    auto f = favorites();
+    return std::find(f.begin(), f.end(), key) != f.end();
+}
+
+// 大文字小文字を無視した部分一致（日本語はそのまま比べる）
+std::string lower(std::string s) {
+    for (auto& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
 
 // 角の丸い板（暗い半透明）
 NineSlice* panel(float w, float h, GLubyte opacity, ccColor3B color = {0, 0, 0}) {
@@ -79,6 +182,8 @@ protected:
     CCNode* m_side = nullptr;
     CCNode* m_body = nullptr;
     ScrollLayer* m_scroll = nullptr;
+    Scrollbar* m_scrollbar = nullptr;
+    float m_topReserve = 0.f;
 
     // 一覧を作るときの材料（高さと、置く処理）
     struct Item {
@@ -140,6 +245,7 @@ protected:
 
         struct TabItem { Tab tab; char const* jaText; char const* enText; };
         TabItem const items[] = {
+            {Tab::Search, "検索", "Search"},
             {Tab::General, "一般", "General"},
             {Tab::Display, "表示", "Display"},
             {Tab::Play, "プレイ", "Gameplay"},
@@ -147,7 +253,7 @@ protected:
             {Tab::About, "情報", "About"},
         };
 
-        float w = kSideW - 12.f, hh = 26.f;
+        float w = kSideW - 12.f, hh = 22.f;
         float y = kHeight - kPad - 62.f;
         for (auto const& it : items) {
             bool sel = it.tab == m_tab;
@@ -169,7 +275,7 @@ protected:
             btn->m_scaleMultiplier = 1.03f;
             btn->setPosition({kPad + 6.f + w / 2, y});
             menu->addChild(btn);
-            y -= hh + 5.f;
+            y -= hh + 4.f;
         }
 
         // 下: バージョンと F2 の案内
@@ -177,7 +283,8 @@ protected:
         ver->setAnchorPoint({0.5f, 0.5f});
         ver->setPosition({cx, kPad + 22.f});
         m_side->addChild(ver);
-        auto hint = makeLabel(tr("F2 で開く／閉じる", "F2 to open/close"), "chatFont.fnt", 0.45f, kSideW - 16.f, {130, 130, 145});
+        auto hintText = ja() ? fmt::format("{} で開く／閉じる", menuKeyName()) : fmt::format("{} to open/close", menuKeyName());
+        auto hint = makeLabel(hintText.c_str(), "chatFont.fnt", 0.45f, kSideW - 16.f, {130, 130, 145});
         hint->setAnchorPoint({0.5f, 0.5f});
         hint->setPosition({cx, kPad + 10.f});
         m_side->addChild(hint);
@@ -197,6 +304,7 @@ protected:
         m_body = CCNode::create();
         m_mainLayer->addChild(m_body);
         m_scroll = nullptr;
+        m_scrollbar = nullptr;
         m_nameInput = nullptr;
         m_msgInput = nullptr;
         m_items.clear();
@@ -208,7 +316,8 @@ protected:
         struct Head { char const* jaT; char const* enT; char const* jaS; char const* enS; };
         Head head{};
         switch (m_tab) {
-            case Tab::General: head = {"一般", "General", "言葉とアップデート", "Language and updates"}; break;
+            case Tab::Search: head = {"検索", "Search", "設定を名前でさがす", "Find a setting by name"}; break;
+            case Tab::General: head = {"一般", "General", "お気に入り・言葉・メニューの設定", "Favorites, language and menu"}; break;
             case Tab::Display: head = {"表示", "Display", "日本語の文字の見た目", "How Japanese text looks"}; break;
             case Tab::Play: head = {"プレイ", "Gameplay", "プレイ・練習・エディターの便利機能", "Gameplay, practice and editor tools"}; break;
             case Tab::Friends: head = {"フレンド", "Friends", "名前で探してフレンド申請を送る", "Find players and send friend requests"}; break;
@@ -224,13 +333,28 @@ protected:
         line->setPosition({bodyX() + 10.f, kHeight - kPad - kHeaderH + 2.f});
         m_body->addChild(line);
 
-        // 一覧の中身を集める
-        float topReserve = 0.f; // 一覧の上に固定で置く部分（フレンドの入力欄）
+        // 一覧の上に固定で置く部分（入力欄）
+        m_topReserve = 0.f;
+        if (m_tab == Tab::Friends) m_topReserve = this->buildFriendInputs();
+        if (m_tab == Tab::Search) m_topReserve = this->buildSearchInput();
+        this->buildList(keepScroll);
+    }
+
+    // スクロールする一覧だけを作り直す
+    void buildList(float keepScroll = -1.f) {
+        if (keepScroll < 0.f) keepScroll = m_scroll ? m_scroll->getScrollFromTop() : 0.f;
+        if (m_scroll) m_scroll->removeFromParent();
+        if (m_scrollbar) m_scrollbar->removeFromParent();
+        m_scroll = nullptr;
+        m_scrollbar = nullptr;
+        m_items.clear();
+
         switch (m_tab) {
+            case Tab::Search: this->listSearch(); break;
             case Tab::General: this->listGeneral(); break;
             case Tab::Display: this->listDisplay(); break;
             case Tab::Play: this->listPlay(); break;
-            case Tab::Friends: topReserve = this->buildFriendInputs(); this->listFriends(); break;
+            case Tab::Friends: this->listFriends(); break;
             case Tab::About: this->listAbout(); break;
         }
 
@@ -238,7 +362,7 @@ protected:
         float viewX = bodyX() + 8.f;
         float viewY = kPad + 6.f;
         float viewW = bodyW() - 16.f;
-        float viewH = kHeight - kPad - kHeaderH - topReserve - viewY;
+        float viewH = kHeight - kPad - kHeaderH - m_topReserve - viewY;
         float listW = viewW - 10.f; // 右はスクロールバーの場所
 
         float total = 0.f;
@@ -267,12 +391,12 @@ protected:
         }
 
         m_scroll->scrollToTop();
-        if (keepScroll > 0.f) m_scroll->scrollToFromTop(keepScroll);
+        if (keepScroll > 0.f && total > viewH) m_scroll->scrollToFromTop(std::min(keepScroll, total - viewH));
 
         if (total > viewH) {
-            auto bar = Scrollbar::create(m_scroll);
-            bar->setPosition({viewX + viewW - 4.f, viewY + viewH / 2});
-            m_body->addChild(bar);
+            m_scrollbar = Scrollbar::create(m_scroll);
+            m_scrollbar->setPosition({viewX + viewW - 4.f, viewY + viewH / 2});
+            m_body->addChild(m_scrollbar);
         }
 
         handleTouchPriority(this);
@@ -289,11 +413,13 @@ protected:
         }});
     }
 
-    // チェックの項目（カード全体を押しても切り替わる）。indent が 0 でなければ、上の項目の子として開く
-    void toggle(char const* setting, char const* title, char const* desc, float indent = 0.f) {
-        std::string s = setting, t = title, d = desc ? desc : "";
-        bool child = indent > 0.f;
-        float h = child ? 30.f : (d.empty() ? 30.f : 38.f);
+    // チェックの項目（カード全体を押しても切り替わる）。child なら上の項目の子として一段下げて開く
+    void toggle(ToggleDef const& def, bool child = false) {
+        std::string s = def.key;
+        std::string t = ja() ? def.ja : def.en;
+        std::string d = child ? "" : (ja() ? def.dJa : def.dEn);
+        float indent = child ? 26.f : 0.f;
+        float h = child ? 30.f : 38.f;
         m_items.push_back({h + 4.f, [this, s, t, d, indent, child, h](CCNode* parent, CCMenu* menu, float top, float w) {
             float x = indent, cw = w - indent, y = top - 2.f - h;
             if (child) {
@@ -309,13 +435,6 @@ protected:
             plate->setPosition({x, y});
             parent->addChild(plate, 0);
 
-            // カード全体のボタン（押すとチェックを切り替える）
-            auto hit = CCNode::create();
-            hit->setContentSize({cw, h});
-            auto cardBtn = CCMenuItemSpriteExtra::create(hit, this, menu_selector(KaruwakaMenu::onCardTap));
-            cardBtn->m_scaleMultiplier = 1.f;
-            cardBtn->setPosition({x + cw / 2, y + h / 2});
-
             auto off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
             auto on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
             auto toggler = CCMenuItemToggler::create(off, on, this, menu_selector(KaruwakaMenu::onCheck));
@@ -323,11 +442,33 @@ protected:
             toggler->toggle(Mod::get()->getSettingValue<bool>(s));
             toggler->setUserObject(CCString::create(s));
             toggler->setPosition({x + 16.f, y + h / 2});
-            menu->addChild(toggler); // チェックを先に置く（重なったときはチェックが優先）
+            menu->addChild(toggler); // 先に置いたものが優先されるので、チェックと★をカードより先に置く
+
+            float starSpace = 0.f;
+            if (!child) {
+                // お気に入りの★（右端）
+                auto star = CCSprite::createWithSpriteFrameName("GJ_starsIcon_001.png");
+                star->setScale(0.6f);
+                bool fav = isFavorite(s);
+                star->setColor(fav ? ccColor3B{255, 214, 70} : ccColor3B{90, 90, 100});
+                star->setOpacity(fav ? 255 : 160);
+                auto starBtn = CCMenuItemSpriteExtra::create(star, this, menu_selector(KaruwakaMenu::onStar));
+                starBtn->setUserObject(CCString::create(s));
+                starBtn->setPosition({x + cw - 14.f, y + h / 2});
+                menu->addChild(starBtn);
+                starSpace = 24.f;
+            }
+
+            // カード全体のボタン（押すとチェックを切り替える）
+            auto hit = CCNode::create();
+            hit->setContentSize({cw - starSpace, h});
+            auto cardBtn = CCMenuItemSpriteExtra::create(hit, this, menu_selector(KaruwakaMenu::onCardTap));
+            cardBtn->m_scaleMultiplier = 1.f;
+            cardBtn->setPosition({x + (cw - starSpace) / 2, y + h / 2});
             cardBtn->setUserObject(toggler);
             menu->addChild(cardBtn);
 
-            float tx = x + 32.f, tw = cw - 40.f;
+            float tx = x + 32.f, tw = cw - 40.f - starSpace;
             if (d.empty()) {
                 auto tl = makeLabel(t.c_str(), "bigFont.fnt", child ? 0.3f : 0.36f, tw);
                 tl->setPosition({tx, y + h / 2});
@@ -340,6 +481,35 @@ protected:
                 auto dl = makeLabel(d.c_str(), "chatFont.fnt", 0.5f, tw, kSubText);
                 dl->setPosition({tx, y + h / 2 - 8.f});
                 parent->addChild(dl, 1);
+            }
+        }});
+    }
+
+    // 一覧表から、そのタブの項目を見出しつきで並べる
+    void listFromTable(Tab tab) {
+        char const* lastSec = nullptr;
+        for (auto const& d : kToggles) {
+            if (d.tab != tab) continue;
+            if (d.parent && !Mod::get()->getSettingValue<bool>(d.parent)) continue;
+            if (!lastSec || std::string_view(lastSec) != d.secJa) {
+                this->section(ja() ? d.secJa : d.secEn);
+                lastSec = d.secJa;
+            }
+            this->toggle(d, d.parent != nullptr);
+        }
+    }
+
+    // 横に並んだボタンの行
+    void buttonRow(std::vector<std::pair<std::string, SEL_MenuHandler>> buttons, char const* bg = "GJ_button_04.png") {
+        m_items.push_back({34.f, [this, buttons, bg](CCNode*, CCMenu* menu, float top, float w) {
+            float y = top - 17.f;
+            float step = w / float(buttons.size());
+            for (size_t i = 0; i < buttons.size(); ++i) {
+                auto spr = ButtonSprite::create(buttons[i].first.c_str(), "goldFont.fnt", bg, 0.8f);
+                spr->setScale(0.55f);
+                auto btn = CCMenuItemSpriteExtra::create(spr, this, buttons[i].second);
+                btn->setPosition({step * (i + 0.5f), y});
+                menu->addChild(btn);
             }
         }});
     }
@@ -414,21 +584,38 @@ protected:
 
     // ---------- 各タブの中身 ----------
     void listGeneral() {
-        this->section(tr("言葉", "Language"));
-        this->toggle("translate", tr("日本語化", "Japanese UI"),
-            tr("GD と Geode のメニューやボタンを日本語にする", "Translate GD and Geode menus into Japanese"));
-        this->toggle("ime", tr("日本語入力", "Japanese input"),
-            tr("入力欄で IME（日本語入力）を使えるようにする", "Use the IME (Japanese input) in text fields"));
-        this->section(tr("アップデート", "Updates"));
-        this->toggle("update-check", tr("起動時に更新を確認", "Check for updates on start"),
-            tr("GitHub に新しいバージョンがあれば知らせる", "Tell me when a new version is on GitHub"));
+        // お気に入り
+        auto favs = favorites();
+        this->section(tr("お気に入り", "Favorites"));
+        int shown = 0;
+        for (auto const& key : favs) {
+            if (auto d = findToggle(key); d && !d->parent) {
+                this->toggle(*d);
+                ++shown;
+            }
+        }
+        if (shown == 0) {
+            this->text(tr("各項目の右の ★ を押すと、ここに並びます", "Press the ★ on any item to pin it here"), 0.5f, kSubText);
+        }
+
+        this->listFromTable(Tab::General);
+
+        this->section(tr("メニュー", "Menu"));
+        this->stepper(tr("メニューを開くキー", "Menu key"), tr("karuwaka menu を開く・閉じるキー", "Key to open / close karuwaka menu"),
+            menuKeyName(), 2);
+
+        this->section(tr("設定の書き出し・読み込み", "Export / import settings"));
+        this->text(tr("書き出すと設定がクリップボードにコピーされます。\n友だちに送ったり、別の PC で「読み込み」で使えます。",
+                      "Export copies your settings to the clipboard.\nShare them or load them on another PC with Import."), 0.48f, kSubText);
+        this->buttonRow({
+            {tr("書き出し", "Export"), menu_selector(KaruwakaMenu::onExport)},
+            {tr("読み込み", "Import"), menu_selector(KaruwakaMenu::onImport)},
+        });
     }
 
     void listDisplay() {
         auto mod = Mod::get();
-        this->section(tr("日本語の文字", "Japanese text"));
-        this->toggle("outline", tr("黒いフチ", "Outline"),
-            tr("日本語の文字に黒いフチを付ける", "Draw a black outline around Japanese text"));
+        this->listFromTable(Tab::Display);
         this->stepper(tr("文字の大きさ", "Text size"), tr("いつもの文字に対する大きさ", "Size compared to normal text"),
             fmt::format("{:.2f}", mod->getSettingValue<double>("font-scale")), 0);
         this->stepper(tr("フォント", "Font"), tr("日本語を描く Windows のフォント", "Windows font used for Japanese"),
@@ -436,55 +623,122 @@ protected:
     }
 
     void listPlay() {
-        this->section(tr("表示", "Display"));
-        this->toggle("show-hitboxes", tr("当たり判定を表示", "Show hitboxes"),
-            tr("プレイ中に当たり判定を表示する", "Show hitboxes while playing"));
-        if (Mod::get()->getSettingValue<bool>("show-hitboxes")) {
-            this->toggle("hitboxes-practice-only", tr("練習モードでのみ表示", "Practice mode only"), nullptr, 26.f);
-        }
-        this->toggle("accurate-percent", tr("細かい％表示", "Accurate percentage"),
-            tr("パーセントを小数点第二位まで表示（例: 45.67%）", "Show two decimals (e.g. 45.67%)"));
-
-        this->toggle("show-fps", tr("FPS 表示", "Show FPS"),
-            tr("プレイ中、左上に FPS を表示する", "Show the frame rate in the top left"));
-        this->toggle("show-keys", tr("押しているキーを表示", "Show inputs"),
-            tr("左下に ←・クリック・→ のどれを押しているか表示", "Show left / jump / right at the bottom left"));
-        this->toggle("best-marker", tr("ベストの位置の線", "Best marker"),
-            tr("進行バーの上に自己ベストの位置を線で出す", "Show your best % as a line on the progress bar"));
-        this->toggle("death-markers", tr("死んだ位置の表示", "Death markers"),
-            tr("このレベルで死んだ場所に × の印を置く", "Mark where you died with an ×"));
-
-        this->section(tr("死んだとき", "On death"));
-        this->toggle("instant-respawn", tr("すぐリスポーン", "Instant respawn"),
-            tr("死んだらすぐにやり直す", "Respawn right after you die"));
-        this->toggle("no-death-effect", tr("死亡エフェクトなし", "No death effect"),
-            tr("死んだときの爆発のエフェクトを出さない", "Don't show the death explosion"));
-
-        this->section(tr("練習", "Practice"));
-        this->toggle("practice-music", tr("練習で本来の曲", "Real song in practice"),
-            tr("練習モードでもレベル本来の曲を流す", "Play the level's own song in practice mode"));
-        this->toggle("checkpoint-input-fix", tr("チェックポイントの押しっぱなしリセット", "Checkpoint input fix"),
-            tr("再開時に押しっぱなし状態で始まって詰むのを防ぐ", "Don't respawn in a stuck held-button state"));
-        this->toggle("practice-complete", tr("練習の一発クリア", "Practice one-run clear"),
-            tr("0% からチェックポイントなしで一発クリアしたら通常クリア", "A clear from 0% without checkpoints counts"));
-
-        this->section(tr("開始位置", "Start position"));
-        this->toggle("startpos-switcher", tr("開始位置の切り替え", "StartPos switcher"),
-            tr("プレイ中に Q / E で開始位置を前・次に切り替える", "Press Q / E to switch start positions"));
-        this->toggle("smart-startpos", tr("スマート開始位置", "Smart StartPos"),
-            tr("ゲームモード・速さ・重力などを手前のポータルに合わせる", "Match gamemode, speed, gravity to the portals"));
-
-        this->section(tr("エディター", "Editor"));
-        this->toggle("no-slider-limit", tr("スライダー制限なし", "No slider limit"),
-            tr("スライダーをいつもの最小・最大より先まで動かせる", "Let sliders go past their min and max"));
-
-        this->section(tr("チート", "Cheats"));
-        this->toggle("noclip", tr("Noclip（壁抜け）", "Noclip"),
-            tr("当たっても死なない。助かった挑戦は記録に残らない", "You won't die. Saved runs are not recorded"));
-
+        this->listFromTable(Tab::Play);
         this->gap(4.f);
         this->text(tr("スマート開始位置・練習の一発クリアのアイデア元: QOLMOD（TheSillyDoggo）",
                       "Smart StartPos / Practice one-run idea: QOLMod by TheSillyDoggo"), 0.45f, {140, 140, 155});
+    }
+
+    // ---------- 検索 ----------
+    std::string m_search; // 検索している言葉
+
+    float buildSearchInput() {
+        float x = bodyX() + 8.f, w = bodyW() - 16.f;
+        float top = kHeight - kPad - kHeaderH - 2.f;
+        float rowH = 28.f;
+        float y = top - rowH;
+        auto p = panel(w, rowH, 85);
+        p->setPosition({x, y});
+        m_body->addChild(p);
+        auto c = makeLabel(tr("さがす", "Search"), "bigFont.fnt", 0.3f, 60.f);
+        c->setPosition({x + 8.f, y + rowH / 2});
+        m_body->addChild(c);
+        float inW = (w - 72.f) / 0.65f;
+        auto input = TextInput::create(inW, "", "chatFont.fnt");
+        input->setScale(0.65f);
+        input->setPosition({x + 64.f + inW * 0.65f / 2, y + rowH / 2});
+        input->setMaxCharCount(40);
+        input->setString(m_search);
+        // 打つたびに一覧だけ作り直す（入力欄はそのまま）
+        input->setCallback([this](std::string const& v) {
+            m_search = v;
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+        });
+        m_body->addChild(input, 2);
+        return (top - y) + 6.f;
+    }
+
+    void listSearch() {
+        auto q = lower(m_search);
+        q.erase(0, q.find_first_not_of(' '));
+        while (!q.empty() && q.back() == ' ') q.pop_back();
+        if (q.empty()) {
+            this->text(tr("設定の名前や説明の言葉で探せます（例: 当たり判定、練習、FPS）",
+                          "Search by name or description (e.g. hitbox, practice, FPS)"), 0.5f, kSubText);
+            return;
+        }
+        int n = 0;
+        for (auto const& d : kToggles) {
+            std::string hay = lower(std::string(d.key) + " " + d.ja + " " + d.en + " " + d.dJa + " " + d.dEn);
+            if (hay.find(q) != std::string::npos) ++n;
+        }
+        this->section((ja() ? fmt::format("見つかった項目: {}", n) : fmt::format("Results: {}", n)).c_str());
+        for (auto const& d : kToggles) {
+            std::string hay = lower(std::string(d.key) + " " + d.ja + " " + d.en + " " + d.dJa + " " + d.dEn);
+            if (hay.find(q) != std::string::npos) this->toggle(d);
+        }
+        if (n == 0) this->text(tr("見つかりませんでした", "Nothing found"), 0.5f, kSubText);
+    }
+
+    // ---------- 操作（★・書き出し・読み込み） ----------
+    void onStar(CCObject* sender) {
+        std::string key = static_cast<CCString*>(static_cast<CCNode*>(sender)->getUserObject())->getCString();
+        auto f = favorites();
+        auto it = std::find(f.begin(), f.end(), key);
+        if (it != f.end()) f.erase(it);
+        else f.push_back(key);
+        Mod::get()->setSavedValue("favorites", f);
+        Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+    }
+
+    // 書き出す設定（チェックの項目すべて＋文字・キーの設定）
+    void onExport(CCObject*) {
+        auto mod = Mod::get();
+        std::string json = "{\"karuwaka-super-mod\":1";
+        for (auto const& d : kToggles) {
+            json += fmt::format(",\"{}\":{}", d.key, mod->getSettingValue<bool>(d.key) ? "true" : "false");
+        }
+        json += fmt::format(",\"font\":\"{}\"", mod->getSettingValue<std::string>("font"));
+        json += fmt::format(",\"font-scale\":{:.2f}", mod->getSettingValue<double>("font-scale"));
+        json += fmt::format(",\"menu-key\":\"{}\"", menuKeyName());
+        json += "}";
+        if (utils::clipboard::write(json)) {
+            Notification::create(tr("設定をクリップボードにコピーしました", "Settings copied to clipboard"), NotificationIcon::Success)->show();
+        }
+        else {
+            Notification::create(tr("コピーできませんでした", "Could not copy"), NotificationIcon::Error)->show();
+        }
+    }
+
+    void onImport(CCObject*) {
+        auto parsed = matjson::parse(utils::clipboard::read());
+        if (!parsed || !parsed.unwrap().contains("karuwaka-super-mod")) {
+            FLAlertLayer::create(tr("読み込めません", "Can't import"),
+                tr("クリップボードに karuwaka super mod++ の\n設定が入っていません。", "The clipboard doesn't contain\nkaruwaka super mod++ settings."), "OK")->show();
+            return;
+        }
+        auto v = parsed.unwrap();
+        auto mod = Mod::get();
+        int count = 0;
+        for (auto const& d : kToggles) {
+            if (!v.contains(d.key)) continue;
+            if (auto b = v[d.key].asBool()) {
+                mod->setSettingValue<bool>(d.key, b.unwrap());
+                ++count;
+            }
+        }
+        if (auto s = v["font"].asString()) mod->setSettingValue<std::string>("font", s.unwrap());
+        if (auto n = v["font-scale"].asDouble()) mod->setSettingValue<double>("font-scale", std::clamp(n.unwrap(), 0.5, 2.0));
+        if (auto k = v["menu-key"].asString()) mod->setSettingValue<std::string>("menu-key", k.unwrap());
+
+        // 反映
+        jpApplyImeSetting();
+        jpApplyHitboxes();
+        jpApplyPracticeMusic();
+        jpRetranslateScene();
+        Notification::create(ja() ? fmt::format("{} 個の設定を読み込みました", count)
+                                  : fmt::format("Imported {} settings", count), NotificationIcon::Success)->show();
+        Loader::get()->queueInMainThread([self = Ref(this)] { self->rebuild(); });
     }
 
     void listAbout() {
@@ -757,7 +1011,7 @@ protected:
             jpApplyHitboxes();
             // 「当たり判定を表示」を切り替えたら、子の項目を開く・閉じる
             if (setting == "show-hitboxes") {
-                Loader::get()->queueInMainThread([self = Ref(this)] { self->buildBody(); });
+                Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             }
         }
         else if (setting == "practice-music") {
@@ -777,6 +1031,15 @@ protected:
         int tag = static_cast<CCNode*>(sender)->getTag();
         int dir = (tag % 2) ? 1 : -1;
         auto mod = Mod::get();
+        if (tag / 2 == 2) {
+            auto cur = menuKeyName();
+            int n = int(std::size(kMenuKeys)), i = 0;
+            for (int k = 0; k < n; ++k) if (cur == kMenuKeys[k].name) i = k;
+            i = (i + dir + n) % n;
+            mod->setSettingValue<std::string>("menu-key", kMenuKeys[i].name);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->rebuild(); });
+            return;
+        }
         if (tag / 2 == 0) {
             double v = mod->getSettingValue<double>("font-scale") + dir * 0.05;
             v = std::clamp(v, 0.5, 2.0);
@@ -828,6 +1091,12 @@ public:
 };
 
 } // namespace
+
+bool jpIsMenuKey(enumKeyCodes key) {
+    auto name = menuKeyName();
+    for (auto const& k : kMenuKeys) if (name == k.name) return key == k.code;
+    return key == KEY_F2;
+}
 
 void jpOpenMenu() {
     auto scene = CCDirector::sharedDirector()->getRunningScene();

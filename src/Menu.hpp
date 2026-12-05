@@ -3,6 +3,10 @@
 // karuwaka menu（F2 で開く設定画面）
 void jpOpenMenu();
 
+// メニューを開くキーか（設定「menu-key」、初期値 F2）
+#include <Geode/cocos/robtop/keyboard_dispatcher/CCKeyboardDelegate.h>
+bool jpIsMenuKey(cocos2d::enumKeyCodes key);
+
 // GitHub で新しいバージョンを確認する（Updater.cpp）。manual なら「最新です」も知らせる
 void jpCheckUpdate(bool manual);
 

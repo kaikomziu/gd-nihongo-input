@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.18.0",
+	"version": "v0.19.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -126,6 +126,12 @@
 			"name": "Checkpoint input fix",
 			"description": "When you respawn from a practice checkpoint, don't start in a held-button state you aren't actually pressing (stops the ship from flying up and getting stuck).",
 			"default": true
+		},
+		"menu-key": {
+			"type": "string",
+			"name": "Menu key",
+			"description": "Key that opens karuwaka menu (F1-F12, Insert, Home, End, PageUp, PageDown).",
+			"default": "F2"
 		},
 		"font": {
 			"type": "string",

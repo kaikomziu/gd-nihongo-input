@@ -399,7 +399,7 @@ $on_mod(Loaded) {
         if (data.action == KeyboardInputData::Action::Release) return ListenerResult::Propagate;
 
         // F2 で karuwaka menu を開く（変換中は IME 側の操作なので開かない）
-        if (data.key == KEY_F2 && data.action == KeyboardInputData::Action::Press && !g_composing) {
+        if (jpIsMenuKey(data.key) && data.action == KeyboardInputData::Action::Press && !g_composing) {
             jpOpenMenu();
             return ListenerResult::Stop;
         }

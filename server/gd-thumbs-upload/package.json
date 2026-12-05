@@ -1,8 +1,0 @@
-{
-  "name": "gd-thumbs-upload",
-  "version": "1.0.0",
-  "description": "Appwrite function that accepts level thumbnails from karuwaka super mod++",
-  "type": "module",
-  "main": "src/main.js",
-  "license": "MIT"
-}

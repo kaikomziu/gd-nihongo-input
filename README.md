@@ -117,7 +117,6 @@ GD の入力欄で IME（Microsoft IME・Google 日本語入力など）を使�
 - `src/Discord.cpp` … Discord のステータス表示（名前付きパイプで Discord と直接やりとり）
 - `src/Cfg.cpp` … 設定の値のキャッシュ（軽量化）
 - `src/LtHelper.cpp` … Level Thumbnails の対応版の確認とインストール画面
-- `server/gd-thumbs-upload/` … 以前のサムネイル共有用の Appwrite 関数（v0.31 から MOD は使っていない）
 - `src/Replay.cpp` … クリアのリプレイの記録・保存・再生
 - `src/Extras2.cpp` … クリック音・ホーム画面の背景
 - `src/Extras.cpp` … スピードハック・トレイル表示・アイコンハック

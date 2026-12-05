@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.28.0",
+	"version": "v0.29.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -235,6 +235,12 @@
 			"type": "bool",
 			"name": "Save clear replays",
 			"description": "When you beat a level in normal mode from 0%, save a replay of your inputs (play it from the level page).",
+			"default": true
+		},
+		"thumbnails": {
+			"type": "bool",
+			"name": "Level thumbnails",
+			"description": "Take a thumbnail of levels you play and show it in level lists, the level page and Preview.",
 			"default": true
 		},
 		"font": {

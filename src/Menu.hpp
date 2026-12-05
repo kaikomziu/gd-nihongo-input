@@ -23,6 +23,9 @@ std::string jpClickSoundName();
 int jpClickSoundCount();
 void jpOpenClickFolder();
 
+// サムネイルのフォルダ（Thumbs.cpp）
+void jpOpenThumbFolder();
+
 // メニューを開くキーか（設定「menu-key」、初期値 F2）
 #include <Geode/cocos/robtop/keyboard_dispatcher/CCKeyboardDelegate.h>
 bool jpIsMenuKey(cocos2d::enumKeyCodes key);

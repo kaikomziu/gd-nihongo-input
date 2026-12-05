@@ -563,6 +563,50 @@ std::pair<char const*, char const*> const kDict[] = {
     {"Practice Hitboxes", "練習で当たり判定を表示"},
     {"Enable Player Squeeze", "プレイヤーのつぶれを有効に"},
 
+    // ---- 記録から見つけた画面の文字 ----
+    {"Search name or title", "名前やタイトルで検索"},
+    {"Enter a level, user or id", "レベル名・ユーザー名・ID を入力"},
+    {"Insert comment", "コメントを入力"},
+    {"New", "新規"},
+    {"Invites", "招待"},
+    {"Legacy", "旧形式"},
+    {"No messages yet", "まだメッセージはありません"},
+    {"Old messages are in Legacy", "古いメッセージは「旧形式」にあります"},
+    {"Press New to start one", "「新規」で始められます"},
+    {"Hyped", "注目度"},
+    {"Plat.", "プラット"},
+    {"No Internet connection!", "インターネットに接続していません！"},
+    {"Something went wrong...", "問題が発生しました..."},
+    {"No Best Time", "ベストタイムなし"},
+    {"Song Title", "曲名"},
+    {"Artist Name", "アーティスト名"},
+    {"Song ID", "曲ID"},
+    {"(Unnamed)", "（名前なし）"},
+    {"(None)", "（なし）"},
+    {"Player", "プレイヤー"},
+    {"High Objects", "オブジェクト多め"},
+    {"Session", "今回"},
+    {"Day", "日"},
+    {"Week", "週"},
+    {"Month", "月"},
+    {"Apply Changes", "変更を適用"},
+    {"Discard Changes", "変更を破棄"},
+    {"Presets", "プリセット"},
+    {"Enable CBS", "CBS を有効にする"},
+    {"Disable CBS", "CBS を無効にする"},
+    {"Create a copy of this level?", "このレベルのコピーを作りますか？"},
+    {"NO", "いいえ"},
+    {"YES", "はい"},
+    {"Rate Stars", "スターを評価"},
+    {"Submit", "送信"},
+    {"Level is up to date.", "レベルは最新です。"},
+    {"Are you sure you want to quit?", "本当にやめますか？"},
+    {"Get It", "入手"},
+    {"Connect", "接続"},
+    {"Music by:", "音楽:"},
+    {"Level by:", "レベル制作:"},
+    {"Special Thanks", "スペシャルサンクス"},
+
     // ---- アイコン（ガレージ） ----
     {"Icon", "アイコン"},
     {"Icons", "アイコン"},
@@ -681,6 +725,22 @@ std::pair<char const*, char const*> const kLabels[] = {
     {"Uploaded", "アップロード"},
     {"Updated", "更新"},
     {"Created", "作成"},
+    {"Total Attempts", "合計挑戦回数"},
+    {"Total Jumps", "合計ジャンプ数"},
+    {"Clicks (best att.)", "クリック数（ベスト時）"},
+    {"Time (best att.)", "時間（ベスト時）"},
+    {"Game Version", "ゲームバージョン"},
+    {"Progress", "進行度"},
+    {"Stars Requested", "希望スター"},
+    {"ID", "ID"},
+    {"SongID", "曲ID"},
+    {"Size", "サイズ"},
+    {"Songs", "曲"},
+    {"SFX", "効果音"},
+    {"Artist", "アーティスト"},
+    {"Level ID", "レベルID"},
+    {"Account ID", "アカウントID"},
+    {"User ID", "ユーザーID"},
 };
 
 using Map = std::unordered_map<std::string_view, std::string_view>;
@@ -727,8 +787,40 @@ bool translateEnabled() {
     return Mod::get()->getSettingValue<bool>("translate");
 }
 
+
+std::optional<std::string> translateUiCore(std::string_view en);
+
+// 「〇〇: 値」を項目名だけ訳す
+std::optional<std::string> translatePair(std::string_view part) {
+    auto pos = part.find(':');
+    if (pos == std::string_view::npos || pos == 0) return std::nullopt;
+    auto const& l = labels();
+    if (auto it = l.find(part.substr(0, pos)); it != l.end()) {
+        return std::string(it->second) + std::string(part.substr(pos));
+    }
+    return std::nullopt;
+}
+
 std::optional<std::string> translateUi(std::string_view en) {
-    if (en.empty() || en.size() > 64) return std::nullopt;
+    if (en.empty() || en.size() > 120) return std::nullopt;
+    for (char c : en) {
+        if (static_cast<unsigned char>(c) >= 0x80 || c == '\n' || c == '{') return std::nullopt;
+    }
+    // 前後の空白を外して引き、空白は付け直す
+    size_t a = en.find_first_not_of(' ');
+    if (a == std::string_view::npos) return std::nullopt;
+    size_t b = en.find_last_not_of(' ');
+    auto core = en.substr(a, b - a + 1);
+    auto res = translateUiCore(core);
+    if (!res) {
+        noteUntranslated(core);
+        return std::nullopt;
+    }
+    return std::string(en.substr(0, a)) + *res + std::string(en.substr(b + 1));
+}
+
+std::optional<std::string> translateUiCore(std::string_view en) {
+    if (en.empty() || en.size() > 120) return std::nullopt;
     for (char c : en) {
         // すでに日本語・改行入りは触らない
         if (static_cast<unsigned char>(c) >= 0x80 || c == '\n' || c == '{') return std::nullopt;
@@ -752,7 +844,7 @@ std::optional<std::string> translateUi(std::string_view en) {
     }
 
     // 「〇〇: 値」→ 〇〇だけ訳す
-    if (auto pos = en.find(": "); pos != std::string_view::npos && pos > 0) {
+    if (auto pos = en.find(": "); pos != std::string_view::npos && pos > 0 && en.find("  ") == std::string_view::npos) {
         auto const& l = labels();
         if (auto it = l.find(en.substr(0, pos)); it != l.end()) {
             return std::string(it->second) + std::string(en.substr(pos));
@@ -764,7 +856,60 @@ std::optional<std::string> translateUi(std::string_view en) {
         return "挑戦 " + std::string(en.substr(8));
     }
 
-    noteUntranslated(en);
+    // 「By 名前」「By: 名前」（名前に空白がないときだけ）
+    for (std::string_view pre : {"By: ", "By "}) {
+        if (en.starts_with(pre) && en.size() > pre.size() && en.substr(pre.size()).find(' ') == std::string_view::npos) {
+            return "作者: " + std::string(en.substr(pre.size()));
+        }
+    }
+
+    // 「1 to 10 of 9999」→「9999 件中 1〜10」
+    {
+        auto to = en.find(" to "), of = en.find(" of ");
+        if (to != std::string_view::npos && of != std::string_view::npos && to < of) {
+            auto x = en.substr(0, to), y = en.substr(to + 4, of - to - 4), z = en.substr(of + 4);
+            if (allDigits(x) && allDigits(y) && allDigits(z)) {
+                return fmt::format("{} 件中 {}〜{}", z, x, y);
+            }
+        }
+    }
+
+    // 「5 minutes ago」→「5分前」
+    if (en.ends_with(" ago")) {
+        auto body = en.substr(0, en.size() - 4);
+        auto sp = body.find(' ');
+        if (sp != std::string_view::npos && allDigits(body.substr(0, sp))) {
+            auto unit = body.substr(sp + 1);
+            if (unit.ends_with("s")) unit.remove_suffix(1);
+            static std::pair<char const*, char const*> const units[] = {
+                {"second", "秒"}, {"minute", "分"}, {"hour", "時間"}, {"day", "日"},
+                {"week", "週間"}, {"month", "か月"}, {"year", "年"},
+            };
+            for (auto const& [u, j] : units) {
+                if (unit == u) return std::string(body.substr(0, sp)) + j + "前";
+            }
+        }
+    }
+
+    // 「Songs: 1  SFX: 7  Size: 2.7 MB」のように 2 つ空白で区切られた「項目: 値」の並び
+    if (en.find("  ") != std::string_view::npos && en.find(':') != std::string_view::npos) {
+        std::string out;
+        bool any = false;
+        size_t i = 0;
+        while (i <= en.size()) {
+            auto j = en.find("  ", i);
+            auto part = en.substr(i, j == std::string_view::npos ? std::string_view::npos : j - i);
+            if (auto t = translatePair(part)) { out += *t; any = true; }
+            else out += part;
+            if (j == std::string_view::npos) break;
+            auto k = en.find_first_not_of(' ', j);
+            out += std::string(en.substr(j, (k == std::string_view::npos ? en.size() : k) - j));
+            if (k == std::string_view::npos) break;
+            i = k;
+        }
+        if (any) return out;
+    }
+
     return std::nullopt;
 }
 

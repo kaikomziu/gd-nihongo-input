@@ -6,6 +6,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/CCLabelBMFont.hpp>
 #include <Geode/modify/CCSpriteBatchNode.hpp>
+#include <Geode/binding/CCTextInputNode.hpp>
 
 #include <Windows.h>
 
@@ -188,6 +189,14 @@ class $modify(JPLabel, CCLabelBMFont) {
     // 日本語化: 辞書にある英語なら日本語に置き換えた文字列を返す
     std::optional<std::string> jpTranslate(char const* str) {
         if (!str || !jp::translateEnabled()) return std::nullopt;
+        // 入力欄の文字は、打った文字なので訳さない（プレースホルダだけ訳す）
+        CCNode* p = this->getParent();
+        for (int i = 0; p && i < 5; ++i, p = p->getParent()) {
+            if (auto input = typeinfo_cast<CCTextInputNode*>(p)) {
+                if (input->m_caption != str) return std::nullopt;
+                break;
+            }
+        }
         if (this->getIsBatched()) {
             // まとめ描きのラベルは日本語を描けないので訳さない（記録だけ）
             if (!jp::translateUi(str)) return std::nullopt;

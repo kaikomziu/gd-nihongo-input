@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.24.0",
+	"version": "v0.25.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -206,6 +206,30 @@
 			"name": "Auto low detail mode",
 			"description": "Turn on Low Detail Mode automatically for levels that have it.",
 			"default": false
+		},
+		"click-sound": {
+			"type": "int",
+			"name": "Click sound",
+			"description": "Sound played when you press jump (0 = off, 1 = custom file in the mod's clicks folder, 2+ = built-in sounds).",
+			"default": 0,
+			"min": 0,
+			"max": 9
+		},
+		"click-volume": {
+			"type": "float",
+			"name": "Click volume",
+			"description": "Volume of the click sound.",
+			"default": 0.5,
+			"min": 0.0,
+			"max": 1.0
+		},
+		"menu-bg": {
+			"type": "int",
+			"name": "Menu background",
+			"description": "Background of the home screen (0 = default, -1 = random, 1-59 = background number).",
+			"default": 0,
+			"min": -1,
+			"max": 59
 		},
 		"font": {
 			"type": "string",

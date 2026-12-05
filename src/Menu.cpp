@@ -654,12 +654,26 @@ protected:
         this->listFromTable(Tab::Display);
         this->stepper(tr("文字の大きさ", "Text size"), tr("いつもの文字に対する大きさ", "Size compared to normal text"),
             fmt::format("{:.2f}", mod->getSettingValue<double>("font-scale")), 0);
+        this->stepper(tr("ホーム画面の背景", "Menu background"), tr("次にホーム画面を開いたときに変わる", "Applies next time the home screen opens"),
+            [&] {
+                int bg = int(mod->getSettingValue<int64_t>("menu-bg"));
+                if (bg == 0) return std::string(tr("標準", "Default"));
+                if (bg < 0) return std::string(tr("ランダム", "Random"));
+                return fmt::format("#{}", bg);
+            }(), 6);
         this->stepper(tr("フォント", "Font"), tr("日本語を描く Windows のフォント", "Windows font used for Japanese"),
             mod->getSettingValue<std::string>("font"), 1);
     }
 
     void listPlay() {
         this->listFromTable(Tab::Play);
+        this->section(tr("クリック音", "Click sound"));
+        this->stepper(tr("クリック音", "Click sound"), tr("ジャンプを押したときに鳴らす音", "Sound when you press jump"), jpClickSoundName(), 4);
+        this->stepper(tr("クリック音の大きさ", "Click volume"), tr("0.00〜1.00", "0.00 - 1.00"),
+            fmt::format("{:.2f}", Mod::get()->getSettingValue<double>("click-volume")), 5);
+        this->text(tr("「カスタム」は、下のフォルダに click.ogg / click.wav / click.mp3 を置くと鳴ります",
+                      "\"Custom\" plays click.ogg / .wav / .mp3 from the folder below"), 0.45f, kSubText);
+        this->buttonRow({{tr("カスタム音のフォルダを開く", "Open custom sound folder"), menu_selector(KaruwakaMenu::onClickFolder)}});
         this->stepper(tr("スピード", "Speed"), tr("スピードハックの速さ（1.00 がふつう）", "Speedhack speed (1.00 = normal)"),
             fmt::format("x{:.2f}", Mod::get()->getSettingValue<double>("speed")), 3);
         this->section(tr("エディターのメモ", "Editor notes"));
@@ -1079,6 +1093,23 @@ protected:
         int tag = static_cast<CCNode*>(sender)->getTag();
         int dir = (tag % 2) ? 1 : -1;
         auto mod = Mod::get();
+        if (tag / 2 == 4 || tag / 2 == 6) {
+            // クリック音（0〜9）とホーム画面の背景（-1〜59）は順に回す
+            char const* key = tag / 2 == 4 ? "click-sound" : "menu-bg";
+            int lo = tag / 2 == 4 ? 0 : -1, hi = tag / 2 == 4 ? jpClickSoundCount() - 1 : 59;
+            int v = int(mod->getSettingValue<int64_t>(key)) + dir;
+            if (v > hi) v = lo;
+            if (v < lo) v = hi;
+            mod->setSettingValue<int64_t>(key, v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 == 5) {
+            double v = std::clamp(std::round((mod->getSettingValue<double>("click-volume") + dir * 0.1) * 100.0) / 100.0, 0.0, 1.0);
+            mod->setSettingValue<double>("click-volume", v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
         if (tag / 2 == 3) {
             double v = mod->getSettingValue<double>("speed") + dir * (mod->getSettingValue<double>("speed") < 1.0 || (dir < 0 && mod->getSettingValue<double>("speed") <= 1.0) ? 0.05 : 0.1);
             v = std::clamp(std::round(v * 100.0) / 100.0, 0.1, 3.0);
@@ -1122,6 +1153,7 @@ protected:
 
     void onGems(CCObject*) { jpOpenGems(); }
     void onEditorMemo(CCObject*) { jpOpenEditorMemo(); }
+    void onClickFolder(CCObject*) { jpOpenClickFolder(); }
     void onShotFolder(CCObject*) { jpOpenScreenshotFolder(); }
     void onModSettings(CCObject*) { geode::openSettingsPopup(Mod::get()); }
 

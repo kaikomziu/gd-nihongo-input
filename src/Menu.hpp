@@ -18,6 +18,11 @@ void jpRefreshDiscord();
 void jpApplyEditorPatches();
 void jpOpenEditorMemo();
 
+// クリック音・プレビュー（Extras2.cpp）
+std::string jpClickSoundName();
+int jpClickSoundCount();
+void jpOpenClickFolder();
+
 // メニューを開くキーか（設定「menu-key」、初期値 F2）
 #include <Geode/cocos/robtop/keyboard_dispatcher/CCKeyboardDelegate.h>
 bool jpIsMenuKey(cocos2d::enumKeyCodes key);

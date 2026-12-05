@@ -3,6 +3,8 @@
 #include <Geode/binding/CCMenuItemToggler.hpp>
 #include <Geode/binding/FLAlertLayer.hpp>
 #include <Geode/ui/NineSlice.hpp>
+#include <Geode/ui/TextInput.hpp>
+#include <Geode/ui/Notification.hpp>
 #include <Geode/ui/BasedButtonSprite.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/PauseLayer.hpp>
@@ -35,7 +37,7 @@ constexpr std::array<char const*, 5> kFonts{
     "Meiryo", "Yu Gothic UI", "BIZ UDGothic", "MS Gothic", "Meiryo UI",
 };
 
-enum class Tab { General, Display, About };
+enum class Tab { General, Display, Friends, About };
 
 // 角の丸い板（暗い半透明）
 NineSlice* panel(float w, float h, GLubyte opacity, ccColor3B color = {0, 0, 0}) {
@@ -54,11 +56,20 @@ void fitWidth(CCLabelBMFont* label, float maxW, float scale) {
     if (w > maxW && w > 0.f) label->setScale(scale * maxW / w);
 }
 
-class KaruwakaMenu : public Popup {
+class KaruwakaMenu : public Popup, public LevelManagerDelegate, public UploadActionDelegate {
 protected:
     Tab m_tab = Tab::General;
     CCNode* m_side = nullptr;
     CCNode* m_body = nullptr;
+
+    // フレンドタブ
+    TextInput* m_nameInput = nullptr;
+    TextInput* m_msgInput = nullptr;
+    std::string m_query;          // 最後に検索した名前
+    std::string m_message;        // 申請に付けるメッセージ
+    std::string m_status;         // 「検索中...」などの表示
+    Ref<CCArray> m_users;         // 検索結果（GJUserScore）
+    int m_sendingTo = 0;          // 申請を送っている相手の accountID
 
     bool init() {
         if (!Popup::init(kWidth, kHeight, "GJ_square05.png")) return false;
@@ -102,6 +113,7 @@ protected:
         Item const items[] = {
             {Tab::General, "一般", "General"},
             {Tab::Display, "表示", "Display"},
+            {Tab::Friends, "フレンド", "Friends"},
             {Tab::About, "情報", "About"},
         };
 
@@ -156,6 +168,8 @@ protected:
         if (m_body) m_body->removeFromParent();
         m_body = CCNode::create();
         m_mainLayer->addChild(m_body);
+        m_nameInput = nullptr;
+        m_msgInput = nullptr;
 
         auto bg = panel(bodyW(), kHeight - kPad * 2, 110);
         bg->setPosition({bodyX(), kPad});
@@ -169,6 +183,7 @@ protected:
         switch (m_tab) {
             case Tab::General: this->buildGeneral(menu); break;
             case Tab::Display: this->buildDisplay(menu); break;
+            case Tab::Friends: this->buildFriends(menu); break;
             case Tab::About: this->buildAbout(menu); break;
         }
     }
@@ -347,11 +362,214 @@ protected:
         FLAlertLayer::create(title, desc, "OK")->show();
     }
 
+    // ---------- フレンド: 名前で検索して申請を送る ----------
+    void buildFriends(CCMenu* menu) {
+        this->heading(tr("フレンド申請", "Friend request"), kHeight - kPad - 20.f);
+        float left = bodyX() + 12.f;
+        float top = kHeight - kPad - 48.f;
+
+        // 名前の入力欄と検索ボタン
+        m_nameInput = TextInput::create(150.f, tr("ユーザー名", "Username"));
+        m_nameInput->setScale(0.8f);
+        m_nameInput->setAnchorPoint({0.f, 0.5f});
+        m_nameInput->setPosition({left, top});
+        m_nameInput->setMaxCharCount(20);
+        m_nameInput->setString(m_query);
+        m_body->addChild(m_nameInput);
+
+        auto searchSpr = ButtonSprite::create(tr("検索", "Search"), "bigFont.fnt", "GJ_button_01.png", 0.6f);
+        searchSpr->setScale(0.6f);
+        auto searchBtn = CCMenuItemSpriteExtra::create(searchSpr, this, menu_selector(KaruwakaMenu::onSearchUser));
+        searchBtn->setPosition({left + 150.f * 0.8f + 34.f, top});
+        menu->addChild(searchBtn);
+
+        // 申請に付けるメッセージ（任意）
+        m_msgInput = TextInput::create(250.f, tr("メッセージ（なくてもいい）", "Message (optional)"), "chatFont.fnt");
+        m_msgInput->setScale(0.7f);
+        m_msgInput->setAnchorPoint({0.f, 0.5f});
+        m_msgInput->setPosition({left, top - 26.f});
+        m_msgInput->setMaxCharCount(140);
+        m_msgInput->setString(m_message);
+        m_msgInput->setCallback([this](std::string const& v) { m_message = v; });
+        m_body->addChild(m_msgInput);
+
+        float y = top - 52.f;
+        if (!m_status.empty()) {
+            auto st = CCLabelBMFont::create(m_status.c_str(), "chatFont.fnt");
+            st->setAnchorPoint({0.f, 0.5f});
+            fitWidth(st, bodyW() - 24.f, 0.6f);
+            st->setColor({200, 200, 200});
+            st->setPosition({left, y});
+            m_body->addChild(st);
+            y -= 20.f;
+        }
+
+        if (!m_users) return;
+        int myId = GJAccountManager::sharedState()->m_accountID;
+        int shown = 0;
+        for (auto user : CCArrayExt<GJUserScore*>(m_users)) {
+            if (shown >= 5) break;
+            ++shown;
+
+            auto row = panel(bodyW() - 16.f, 20.f, 70);
+            row->setPosition({bodyX() + 8.f, y - 10.f});
+            m_body->addChild(row);
+
+            auto name = CCLabelBMFont::create(user->m_userName.c_str(), "goldFont.fnt");
+            name->setAnchorPoint({0.f, 0.5f});
+            fitWidth(name, bodyW() - 150.f, 0.45f);
+            name->setPosition({left, y});
+            m_body->addChild(name);
+
+            // プロフィールを開く
+            auto profSpr = ButtonSprite::create(tr("見る", "View"), "bigFont.fnt", "GJ_button_02.png", 0.6f);
+            profSpr->setScale(0.42f);
+            auto profBtn = CCMenuItemSpriteExtra::create(profSpr, this, menu_selector(KaruwakaMenu::onViewProfile));
+            profBtn->setTag(user->m_accountID);
+            profBtn->setPosition({bodyX() + bodyW() - 92.f, y});
+            menu->addChild(profBtn);
+
+            // 申請する（自分には送れない）
+            if (user->m_accountID > 0 && user->m_accountID != myId) {
+                auto reqSpr = ButtonSprite::create(tr("申請", "Add"), "bigFont.fnt", "GJ_button_01.png", 0.6f);
+                reqSpr->setScale(0.42f);
+                auto reqBtn = CCMenuItemSpriteExtra::create(reqSpr, this, menu_selector(KaruwakaMenu::onRequestFriend));
+                reqBtn->setTag(user->m_accountID);
+                reqBtn->setUserObject(CCString::create(user->m_userName));
+                reqBtn->setPosition({bodyX() + bodyW() - 38.f, y});
+                menu->addChild(reqBtn);
+            }
+            y -= 24.f;
+        }
+    }
+
+    void refreshFriends() {
+        if (m_tab != Tab::Friends) return;
+        Loader::get()->queueInMainThread([self = Ref(this)] { self->buildBody(); });
+    }
+
+    void onSearchUser(CCObject*) {
+        if (!m_nameInput) return;
+        auto query = std::string(m_nameInput->getString());
+        query.erase(0, query.find_first_not_of(' '));
+        while (!query.empty() && query.back() == ' ') query.pop_back();
+        if (query.empty()) return;
+        m_query = query;
+        m_users = nullptr;
+
+        auto glm = GameLevelManager::sharedState();
+        auto obj = GJSearchObject::create(SearchType::Users, query);
+        if (auto stored = glm->getStoredOnlineLevels(obj->getKey())) {
+            this->showUsers(stored);
+            return;
+        }
+        m_status = tr("検索中...", "Searching...");
+        glm->m_levelManagerDelegate = this;
+        glm->getUsers(obj);
+        this->refreshFriends();
+    }
+
+    void showUsers(CCArray* users) {
+        m_users = users;
+        int n = users ? int(users->count()) : 0;
+        if (n == 0) m_status = tr("見つかりませんでした", "No users found");
+        else m_status = ja() ? fmt::format("{} 人見つかりました", n) : fmt::format("Found {} user(s)", n);
+        this->refreshFriends();
+    }
+
+    // GameLevelManager からの検索結果
+    void loadLevelsFinished(CCArray* levels, char const* key) override { this->onUsersLoaded(levels); }
+    void loadLevelsFinished(CCArray* levels, char const* key, int) override { this->onUsersLoaded(levels); }
+    void loadLevelsFailed(char const* key) override { this->onUsersFailed(); }
+    void loadLevelsFailed(char const* key, int) override { this->onUsersFailed(); }
+    void setupPageInfo(std::string, char const*) override {}
+
+    void onUsersLoaded(CCArray* levels) {
+        auto glm = GameLevelManager::sharedState();
+        if (glm->m_levelManagerDelegate == this) glm->m_levelManagerDelegate = nullptr;
+        this->showUsers(levels);
+    }
+
+    void onUsersFailed() {
+        auto glm = GameLevelManager::sharedState();
+        if (glm->m_levelManagerDelegate == this) glm->m_levelManagerDelegate = nullptr;
+        m_users = nullptr;
+        m_status = tr("見つかりませんでした", "No users found");
+        this->refreshFriends();
+    }
+
+    void onViewProfile(CCObject* sender) {
+        int id = static_cast<CCNode*>(sender)->getTag();
+        if (id > 0) ProfilePage::create(id, id == GJAccountManager::sharedState()->m_accountID)->show();
+    }
+
+    void onRequestFriend(CCObject* sender) {
+        if (GJAccountManager::sharedState()->m_accountID <= 0) {
+            FLAlertLayer::create(tr("ログインが必要です", "Login required"),
+                tr("フレンド申請を送るには\nGD のアカウントにログインしてください。", "Log in to your GD account\nto send friend requests."), "OK")->show();
+            return;
+        }
+        int id = static_cast<CCNode*>(sender)->getTag();
+        std::string name = static_cast<CCString*>(static_cast<CCNode*>(sender)->getUserObject())->getCString();
+        auto text = ja() ? fmt::format("{} さんにフレンド申請を\n送りますか？", name)
+                         : fmt::format("Send a friend request\nto {}?", name);
+        createQuickPopup(tr("フレンド申請", "Friend request"), text, tr("やめる", "Cancel"), tr("送る", "Send"),
+            [self = Ref(this), id](FLAlertLayer*, bool yes) {
+                if (yes) self->sendRequest(id);
+            });
+    }
+
+    void sendRequest(int accountID) {
+        auto glm = GameLevelManager::sharedState();
+        m_sendingTo = accountID;
+        glm->m_uploadActionDelegate = this;
+        if (!glm->uploadFriendRequest(accountID, m_message)) {
+            glm->m_uploadActionDelegate = nullptr;
+            m_sendingTo = 0;
+            Notification::create(tr("今は送れません（少し待ってからもう一度）", "Could not send now, try again later"),
+                NotificationIcon::Error)->show();
+        }
+    }
+
+    // フレンド申請の送信結果
+    void uploadActionFinished(int id, int response) override {
+        this->clearUploadDelegate();
+        Notification::create(tr("フレンド申請を送りました", "Friend request sent"), NotificationIcon::Success)->show();
+    }
+
+    void uploadActionFailed(int id, int response) override {
+        this->clearUploadDelegate();
+        // GD の返り値: -2 などはすでに申請済み・相手が受け付けていないなど
+        Notification::create(ja() ? fmt::format("送れませんでした（{}）", response)
+                                  : fmt::format("Failed to send ({})", response),
+            NotificationIcon::Error)->show();
+    }
+
+    void clearUploadDelegate() {
+        auto glm = GameLevelManager::sharedState();
+        if (glm->m_uploadActionDelegate == this) glm->m_uploadActionDelegate = nullptr;
+        m_sendingTo = 0;
+    }
+
+    void onClose(CCObject* sender) override {
+        auto glm = GameLevelManager::sharedState();
+        if (glm->m_levelManagerDelegate == this) glm->m_levelManagerDelegate = nullptr;
+        if (glm->m_uploadActionDelegate == this) glm->m_uploadActionDelegate = nullptr;
+        Popup::onClose(sender);
+    }
+
     void onGithub(CCObject*) {
         utils::web::openLinkInBrowser("https://github.com/kaikomziu/gd-nihongo-input");
     }
 
 public:
+    ~KaruwakaMenu() override {
+        // 閉じずに消えたときも、GD に自分を呼ばせないようにする
+        auto glm = GameLevelManager::sharedState();
+        if (glm->m_levelManagerDelegate == this) glm->m_levelManagerDelegate = nullptr;
+        if (glm->m_uploadActionDelegate == this) glm->m_uploadActionDelegate = nullptr;
+    }
+
     static KaruwakaMenu* create() {
         auto ret = new KaruwakaMenu();
         if (ret->init()) {

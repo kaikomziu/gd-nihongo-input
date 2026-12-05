@@ -5,6 +5,7 @@
 #include "Cfg.hpp"
 #include <Geode/modify/LevelInfoLayer.hpp>
 #include <Geode/ui/NineSlice.hpp>
+#include <Geode/ui/BasedButtonSprite.hpp>
 #include <Geode/ui/Notification.hpp>
 
 #include <algorithm>
@@ -252,6 +253,81 @@ public:
     }
 };
 
+
+// ---------- レベルのツール（K++ ボタンで開く） ----------
+void copyLevelId(GJGameLevel* l) {
+    copyText(fmt::format("{}", l->m_levelID.value()), "レベル ID をコピーしました", "Level ID copied");
+}
+
+void showLevelDetails(GJGameLevel* l) {
+    auto details = levelDetails(l);
+    createQuickPopup(tr("レベルの詳細", "Level details"), details, tr("閉じる", "Close"), tr("コピー", "Copy"), 380.f,
+        [details](FLAlertLayer*, bool copy) {
+            if (copy) copyText(details, "詳細をコピーしました", "Details copied");
+        });
+}
+
+class LevelToolsPopup : public Popup {
+    Ref<GJGameLevel> m_level;
+
+    bool init(GJGameLevel* level) {
+        if (!Popup::init(300.f, 190.f, "GJ_square05.png")) return false;
+        m_level = level;
+        auto size = m_mainLayer->getContentSize();
+        auto title = CCLabelBMFont::create(tr("レベルのツール", "Level tools"), "goldFont.fnt");
+        title->setScale(0.65f);
+        title->setPosition({size.width / 2, size.height - 20.f});
+        m_mainLayer->addChild(title);
+        auto sub = CCLabelBMFont::create(std::string(level->m_levelName).c_str(), "chatFont.fnt");
+        sub->setScale(0.55f);
+        sub->setColor({170, 170, 185});
+        sub->setPosition({size.width / 2, size.height - 38.f});
+        m_mainLayer->addChild(sub);
+
+        auto menu = CCMenu::create();
+        menu->setPosition({0, 0});
+        m_mainLayer->addChild(menu);
+        struct B { char const* ja; char const* en; SEL_MenuHandler sel; };
+        B const buttons[] = {
+            {"IDコピー", "Copy ID", menu_selector(LevelToolsPopup::onCopyId)},
+            {"詳細", "Details", menu_selector(LevelToolsPopup::onDetails)},
+            {"プレビュー", "Preview", menu_selector(LevelToolsPopup::onPreview)},
+            {"リプレイ", "Replays", menu_selector(LevelToolsPopup::onReplays)},
+            {"Layout Map", "Layout Map", menu_selector(LevelToolsPopup::onLayout)},
+        };
+        // 2 列に並べる
+        for (int i = 0; i < 5; ++i) {
+            auto spr = ButtonSprite::create(ja() ? buttons[i].ja : buttons[i].en, 110, 110, 0.7f, true, "goldFont.fnt", "GJ_button_04.png", 26.f);
+            spr->setScale(0.75f);
+            auto btn = CCMenuItemSpriteExtra::create(spr, this, buttons[i].sel);
+            int col = i % 2, row = i / 2;
+            float x = i == 4 ? size.width / 2 : size.width / 2 + (col == 0 ? -68.f : 68.f);
+            btn->setPosition({x, size.height - 70.f - row * 38.f});
+            menu->addChild(btn);
+        }
+        return true;
+    }
+
+    void onCopyId(CCObject*) { copyLevelId(m_level); }
+    void onDetails(CCObject*) { showLevelDetails(m_level); }
+    void onPreview(CCObject*) { jpOpenLevelPreview(m_level); }
+    void onReplays(CCObject*) { jpOpenReplays(m_level); }
+    void onLayout(CCObject*) {
+        if (auto p = LayoutPopup::create(m_level)) p->show();
+    }
+
+public:
+    static LevelToolsPopup* create(GJGameLevel* level) {
+        auto ret = new LevelToolsPopup();
+        if (ret->init(level)) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
+
 } // namespace
 
 class $modify(LTLevelInfoLayer, LevelInfoLayer) {
@@ -263,34 +339,34 @@ class $modify(LTLevelInfoLayer, LevelInfoLayer) {
         if (!LevelInfoLayer::init(level, challenge)) return false;
         auto win = CCDirector::sharedDirector()->getWinSize();
 
-        // 左下: ID のコピーと詳細
         auto menu = CCMenu::create();
         menu->setID("level-tools"_spr);
         menu->setPosition({0, 0});
         this->addChild(menu, 10);
-        auto makeBtn = [&](char const* text, SEL_MenuHandler sel, CCPoint pos, char const* bg) {
-            auto spr = ButtonSprite::create(text, "bigFont.fnt", bg, 0.6f);
-            spr->setScale(0.45f);
-            auto btn = CCMenuItemSpriteExtra::create(spr, this, sel);
-            btn->setPosition(pos);
-            menu->addChild(btn);
-            return btn;
-        };
-        makeBtn(tr("IDコピー", "Copy ID"), menu_selector(LTLevelInfoLayer::onCopyLevelID), {48.f, 22.f}, "GJ_button_04.png");
-        makeBtn(tr("詳細", "Details"), menu_selector(LTLevelInfoLayer::onLevelDetails), {118.f, 22.f}, "GJ_button_04.png");
-        makeBtn(tr("プレビュー", "Preview"), menu_selector(LTLevelInfoLayer::onLevelPreview), {196.f, 22.f}, "GJ_button_04.png");
-        makeBtn(tr("リプレイ", "Replays"), menu_selector(LTLevelInfoLayer::onReplays), {276.f, 22.f}, "GJ_button_04.png");
 
-        // プレイボタンの横: Layout Map
-        CCPoint layoutPos = {win.width / 2 + 75.f, win.height / 2 + 51.f};
+        // K++ ボタン（レベルのツール）: 左側のボタン列に入れる。なければフォルダのボタンの下あたり
+        auto toolSpr = CircleButtonSprite::createWithSprite("kmenu.png"_spr, 0.85f, CircleBaseColor::Pink, CircleBaseSize::Small);
+        auto toolBtn = CCMenuItemSpriteExtra::create(toolSpr, this, menu_selector(LTLevelInfoLayer::onLevelTools));
+        toolBtn->setID("level-tools-button"_spr);
+        if (auto side = this->getChildByID("left-side-menu")) {
+            side->addChild(toolBtn);
+            side->updateLayout();
+        }
+        else {
+            toolBtn->setPosition({32.f, win.height / 2 - 40.f});
+            menu->addChild(toolBtn);
+        }
+
+        // Layout Map: プレイボタンの左（右側は DL 数などの数字があるので）
+        CCPoint layoutPos = {win.width / 2 - 75.f, win.height / 2 + 51.f};
         if (m_playBtnMenu && m_playBtnMenu->getChildrenCount() > 0) {
             auto play = static_cast<CCNode*>(m_playBtnMenu->getChildren()->objectAtIndex(0));
             // プレイボタンのメニューは画面に直接置かれているので、位置を足せば画面上の位置になる
             CCPoint world = m_playBtnMenu->getPosition() + play->getPosition();
-            layoutPos = CCPoint{world.x + play->getScaledContentSize().width / 2 + 34.f, world.y};
+            layoutPos = CCPoint{world.x - play->getScaledContentSize().width / 2 - 26.f, world.y + 18.f};
         }
         auto layoutSpr = ButtonSprite::create("Layout\nMap", "bigFont.fnt", "GJ_button_02.png", 0.6f);
-        layoutSpr->setScale(0.42f);
+        layoutSpr->setScale(0.38f);
         auto layoutBtn = CCMenuItemSpriteExtra::create(layoutSpr, this, menu_selector(LTLevelInfoLayer::onLayoutMap));
         layoutBtn->setPosition(layoutPos);
         menu->addChild(layoutBtn);
@@ -307,23 +383,11 @@ class $modify(LTLevelInfoLayer, LevelInfoLayer) {
         return true;
     }
 
-    void onCopyLevelID(CCObject*) {
-        if (!m_level) return;
-        copyText(fmt::format("{}", m_level->m_levelID.value()), "レベル ID をコピーしました", "Level ID copied");
+    void onLevelTools(CCObject*) {
+        if (m_level) {
+            if (auto p = LevelToolsPopup::create(m_level)) p->show();
+        }
     }
-
-    void onLevelDetails(CCObject*) {
-        if (!m_level) return;
-        auto details = levelDetails(m_level);
-        Ref<GJGameLevel> level = m_level;
-        createQuickPopup(tr("レベルの詳細", "Level details"), details, tr("閉じる", "Close"), tr("コピー", "Copy"), 380.f,
-            [details](FLAlertLayer*, bool copy) {
-                if (copy) copyText(details, "詳細をコピーしました", "Details copied");
-            });
-    }
-
-    void onLevelPreview(CCObject*) { jpOpenLevelPreview(m_level); }
-    void onReplays(CCObject*) { jpOpenReplays(m_level); }
 
     void onLayoutMap(CCObject*) {
         if (!m_level) return;

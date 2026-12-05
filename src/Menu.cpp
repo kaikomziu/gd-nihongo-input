@@ -32,7 +32,7 @@ namespace {
 
 constexpr char const* kMenuId = "karuwaka-menu"_spr;
 constexpr float kWidth = 440.f;
-constexpr float kHeight = 260.f;
+constexpr float kHeight = 290.f;
 constexpr float kSideW = 118.f;  // 左のタブ列の幅
 constexpr float kPad = 10.f;
 constexpr float kHeaderH = 44.f; // 右側の見出しの高さ
@@ -49,7 +49,7 @@ constexpr std::array<char const*, 5> kFonts{
     "Meiryo", "Yu Gothic UI", "BIZ UDGothic", "MS Gothic", "Meiryo UI",
 };
 
-enum class Tab { Search, General, Display, Play, Friends, About };
+enum class Tab { Search, General, Display, Play, Practice, Editor, Cheats, Level, Friends, About };
 
 // チェックの項目の一覧表（タブ・見出し・名前・説明）。検索とお気に入りもこの表を使う
 struct ToggleDef {
@@ -72,15 +72,15 @@ ToggleDef const kToggles[] = {
     {"update-check", Tab::General, "アップデート", "Updates", "起動時に更新を確認", "Check for updates on start",
      "GitHub に新しいバージョンがあれば知らせる", "Tell me when a new version is on GitHub"},
 
-    {"auto-song-download", Tab::General, "レベル画面", "Level page", "曲の自動ダウンロード", "Auto song download",
+    {"auto-song-download", Tab::Level, "レベル画面", "Level page", "曲の自動ダウンロード", "Auto song download",
      "レベル画面を開いたら曲と効果音を自動でダウンロード", "Download the song and SFX when you open a level"},
 
-    {"auto-ldm", Tab::General, "レベル画面", "Level page", "自動で低画質モード", "Auto low detail mode",
+    {"auto-ldm", Tab::Level, "レベル画面", "Level page", "自動で低画質モード", "Auto low detail mode",
      "低画質モードがあるレベルは最初から ON にする", "Turn on LDM automatically when a level has it"},
     {"discord-status", Tab::General, "Discord", "Discord", "Discord のステータス表示", "Discord status",
      "いま遊んでいるレベルを Discord のステータスに出す", "Show the level you're playing on Discord"},
 
-    {"icon-hack", Tab::Display, "アイコン", "Icons", "アイコンハック", "Icon hack",
+    {"icon-hack", Tab::Cheats, "見た目", "Cosmetic", "アイコンハック", "Icon hack",
      "まだ手に入れていないアイコンや色も選べる", "Use icons and colors you haven't unlocked"},
     {"outline", Tab::Display, "日本語の文字", "Japanese text", "黒いフチ", "Outline",
      "日本語の文字に黒いフチを付ける", "Draw a black outline around Japanese text"},
@@ -107,37 +107,37 @@ ToggleDef const kToggles[] = {
     {"no-death-effect", Tab::Play, "死んだとき", "On death", "死亡エフェクトなし", "No death effect",
      "死んだときの爆発のエフェクトを出さない", "Don't show the death explosion"},
 
-    {"practice-music", Tab::Play, "練習", "Practice", "練習で本来の曲", "Real song in practice",
+    {"practice-music", Tab::Practice, "練習", "Practice", "練習で本来の曲", "Real song in practice",
      "練習モードでもレベル本来の曲を流す", "Play the level's own song in practice mode"},
-    {"checkpoint-input-fix", Tab::Play, "練習", "Practice", "チェックポイントの押しっぱなしリセット", "Checkpoint input fix",
+    {"checkpoint-input-fix", Tab::Practice, "練習", "Practice", "チェックポイントの押しっぱなしリセット", "Checkpoint input fix",
      "再開時に押しっぱなし状態で始まって詰むのを防ぐ", "Don't respawn in a stuck held-button state"},
-    {"practice-complete", Tab::Play, "練習", "Practice", "練習の一発クリア", "Practice one-run clear",
+    {"practice-complete", Tab::Practice, "練習", "Practice", "練習の一発クリア", "Practice one-run clear",
      "0% からチェックポイントなしで一発クリアしたら通常クリア", "A clear from 0% without checkpoints counts"},
 
-    {"startpos-switcher", Tab::Play, "開始位置", "Start position", "開始位置の切り替え", "StartPos switcher",
+    {"startpos-switcher", Tab::Practice, "開始位置", "Start position", "開始位置の切り替え", "StartPos switcher",
      "プレイ中に Q / E で開始位置を前・次に切り替える", "Press Q / E to switch start positions"},
-    {"smart-startpos", Tab::Play, "開始位置", "Start position", "スマート開始位置", "Smart StartPos",
+    {"smart-startpos", Tab::Practice, "開始位置", "Start position", "スマート開始位置", "Smart StartPos",
      "ゲームモード・速さ・重力などを手前のポータルに合わせる", "Match gamemode, speed, gravity to the portals"},
 
     {"auto-screenshot", Tab::Play, "スクリーンショット", "Screenshots", "クリア時に自動スクショ", "Auto screenshot on clear",
      "クリアした瞬間の画面を PNG で保存する", "Save a PNG when you beat a level"},
 
-    {"save-replays", Tab::Play, "リプレイ", "Replays", "クリアのリプレイを保存", "Save clear replays",
+    {"save-replays", Tab::Practice, "リプレイ", "Replays", "クリアのリプレイを保存", "Save clear replays",
      "0% から通常クリアしたら入力を保存。レベル画面の「リプレイ」で再生", "Save your inputs on a clear; play from the level page"},
 
-    {"no-slider-limit", Tab::Play, "エディター", "Editor", "スライダー制限なし", "No slider limit",
+    {"no-slider-limit", Tab::Editor, "編集", "Editing", "スライダー制限なし", "No slider limit",
      "スライダーをいつもの最小・最大より先まで動かせる", "Let sliders go past their min and max"},
 
-    {"editor-zoom-unlimited", Tab::Play, "エディター", "Editor", "ズーム上限解除", "No zoom limit",
+    {"editor-zoom-unlimited", Tab::Editor, "編集", "Editing", "ズーム上限解除", "No zoom limit",
      "エディターで 10 倍より大きくズームできる", "Zoom in past 10x in the editor"},
-    {"editor-object-unlimited", Tab::Play, "エディター", "Editor", "オブジェクト制限解除", "No object limit",
+    {"editor-object-unlimited", Tab::Editor, "編集", "Editing", "オブジェクト制限解除", "No object limit",
      "エディターに 80,000 個より多く置ける", "Place more than 80,000 objects"},
-    {"editor-clipboard", Tab::Play, "エディター", "Editor", "コピペ拡張", "Clipboard copy/paste",
+    {"editor-clipboard", Tab::Editor, "編集", "Editing", "コピペ拡張", "Clipboard copy/paste",
      "Ctrl+Shift+C / V で PC のクリップボード経由でコピペ", "Ctrl+Shift+C / V through the PC clipboard"},
 
-    {"speedhack", Tab::Play, "チート", "Cheats", "スピードハック", "Speedhack",
+    {"speedhack", Tab::Cheats, "記録に残らない", "Not recorded", "スピードハック", "Speedhack",
      "ゲームの速さを変える（下で速さを選ぶ）。記録に残らない", "Change game speed (set below). Not recorded"},
-    {"noclip", Tab::Play, "チート", "Cheats", "Noclip（壁抜け）", "Noclip",
+    {"noclip", Tab::Cheats, "記録に残らない", "Not recorded", "Noclip（壁抜け）", "Noclip",
      "当たっても死なない。助かった挑戦は記録に残らない", "You won't die. Saved runs are not recorded"},
 };
 
@@ -273,16 +273,43 @@ protected:
 
         struct TabItem { Tab tab; char const* jaText; char const* enText; };
         TabItem const items[] = {
-            {Tab::Search, "検索", "Search"},
             {Tab::General, "一般", "General"},
             {Tab::Display, "表示", "Display"},
             {Tab::Play, "プレイ", "Gameplay"},
+            {Tab::Practice, "練習", "Practice"},
+            {Tab::Editor, "エディター", "Editor"},
+            {Tab::Cheats, "チート", "Cheats"},
+            {Tab::Level, "レベル", "Levels"},
             {Tab::Friends, "フレンド", "Friends"},
-            {Tab::About, "情報", "About"},
         };
 
-        float w = kSideW - 12.f, hh = 22.f;
-        float y = kHeight - kPad - 62.f;
+        // 名前の下: 検索と情報の小さなボタン
+        {
+            float bw = (kSideW - 18.f) / 2;
+            struct Small { Tab tab; char const* ja; char const* en; float x; };
+            Small const smalls[] = {
+                {Tab::Search, "検索", "Search", kPad + 6.f + bw / 2},
+                {Tab::About, "情報", "About", kPad + 12.f + bw * 1.5f},
+            };
+            for (auto const& sm : smalls) {
+                bool sel = sm.tab == m_tab;
+                auto node = CCNode::create();
+                node->setContentSize({bw, 18.f});
+                node->addChild(panel(bw, 18.f, sel ? 210 : 90, sel ? ccColor3B{45, 42, 60} : ccColor3B{0, 0, 0}));
+                auto l = makeLabel(ja() ? sm.ja : sm.en, "bigFont.fnt", 0.3f, bw - 8.f, sel ? ccColor3B{255, 120, 170} : ccColor3B{175, 175, 190});
+                l->setAnchorPoint({0.5f, 0.5f});
+                l->setPosition({bw / 2, 9.f});
+                node->addChild(l);
+                auto btn = CCMenuItemSpriteExtra::create(node, this, menu_selector(KaruwakaMenu::onTab));
+                btn->setTag(static_cast<int>(sm.tab));
+                btn->m_scaleMultiplier = 1.03f;
+                btn->setPosition({sm.x, kHeight - kPad - 50.f});
+                menu->addChild(btn);
+            }
+        }
+
+        float w = kSideW - 12.f, hh = 21.f;
+        float y = kHeight - kPad - 76.f;
         for (auto const& it : items) {
             bool sel = it.tab == m_tab;
             auto node = CCNode::create();
@@ -303,7 +330,7 @@ protected:
             btn->m_scaleMultiplier = 1.03f;
             btn->setPosition({kPad + 6.f + w / 2, y});
             menu->addChild(btn);
-            y -= hh + 4.f;
+            y -= hh + 3.f;
         }
 
         // 下: バージョンと F2 の案内
@@ -347,7 +374,11 @@ protected:
             case Tab::Search: head = {"検索", "Search", "設定を名前でさがす", "Find a setting by name"}; break;
             case Tab::General: head = {"一般", "General", "お気に入り・言葉・メニューの設定", "Favorites, language and menu"}; break;
             case Tab::Display: head = {"表示", "Display", "日本語の文字の見た目", "How Japanese text looks"}; break;
-            case Tab::Play: head = {"プレイ", "Gameplay", "プレイ・練習・エディターの便利機能", "Gameplay, practice and editor tools"}; break;
+            case Tab::Play: head = {"プレイ", "Gameplay", "プレイ中の表示・死んだとき・クリック音", "On-screen info, death and click sounds"}; break;
+            case Tab::Practice: head = {"練習", "Practice", "練習・開始位置・リプレイ", "Practice, start positions and replays"}; break;
+            case Tab::Editor: head = {"エディター", "Editor", "エディターの便利機能とメモ", "Editor tools and notes"}; break;
+            case Tab::Cheats: head = {"チート", "Cheats", "使った挑戦は記録に残りません", "Runs using these are not recorded"}; break;
+            case Tab::Level: head = {"レベル", "Levels", "レベル画面と、おすすめのレベル", "Level page and level discovery"}; break;
             case Tab::Friends: head = {"フレンド", "Friends", "名前で探してフレンド申請を送る", "Find players and send friend requests"}; break;
             case Tab::About: head = {"情報", "About", "この MOD について", "About this mod"}; break;
         }
@@ -382,6 +413,10 @@ protected:
             case Tab::General: this->listGeneral(); break;
             case Tab::Display: this->listDisplay(); break;
             case Tab::Play: this->listPlay(); break;
+            case Tab::Practice: this->listPractice(); break;
+            case Tab::Editor: this->listEditor(); break;
+            case Tab::Cheats: this->listCheats(); break;
+            case Tab::Level: this->listLevel(); break;
             case Tab::Friends: this->listFriends(); break;
             case Tab::About: this->listAbout(); break;
         }
@@ -626,11 +661,6 @@ protected:
             this->text(tr("各項目の右の ★ を押すと、ここに並びます", "Press the ★ on any item to pin it here"), 0.5f, kSubText);
         }
 
-        this->section(tr("おすすめ", "Discover"));
-        this->text(tr("DL が少ないのに、いいね率が高いレベルを探して「今日の 1 レベル」にします",
-                      "Finds a level with few downloads but a high like rate"), 0.48f, kSubText);
-        this->buttonRow({{tr("隠れた名作ガチャ", "Hidden Gems"), menu_selector(KaruwakaMenu::onGems)}}, "GJ_button_01.png");
-
         this->listFromTable(Tab::General);
         this->text(tr("Discord の表示には「アプリケーション ID」が必要です。\nDiscord Developer Portal でアプリを作り、その ID を入れてください。",
                       "Discord status needs an application ID.\nCreate an app in the Discord Developer Portal and enter its ID."), 0.45f, kSubText);
@@ -678,15 +708,40 @@ protected:
         this->text(tr("「カスタム」は、下のフォルダに click.ogg / click.wav / click.mp3 を置くと鳴ります",
                       "\"Custom\" plays click.ogg / .wav / .mp3 from the folder below"), 0.45f, kSubText);
         this->buttonRow({{tr("カスタム音のフォルダを開く", "Open custom sound folder"), menu_selector(KaruwakaMenu::onClickFolder)}});
-        this->stepper(tr("スピード", "Speed"), tr("スピードハックの速さ（1.00 がふつう）", "Speedhack speed (1.00 = normal)"),
-            fmt::format("x{:.2f}", jp::num("speed")), 3);
+    }
+
+    void listPractice() {
+        this->listFromTable(Tab::Practice);
+        this->gap(4.f);
+        this->text(tr("スマート開始位置・練習の一発クリアのアイデア元: QOLMOD（TheSillyDoggo）",
+                      "Smart StartPos / Practice one-run idea: QOLMod by TheSillyDoggo"), 0.45f, {140, 140, 155});
+    }
+
+    void listEditor() {
+        this->listFromTable(Tab::Editor);
         this->section(tr("エディターのメモ", "Editor notes"));
         this->text(tr("レベルごとにメモを残せます。エディターで Ctrl+Shift+M か、\nエディターのポーズ画面の「メモ」から開けます。",
                       "Keep notes per level. Open with Ctrl+Shift+M in the editor\nor the Notes button in the editor pause menu."), 0.45f, kSubText);
         this->buttonRow({{tr("メモを開く", "Open notes"), menu_selector(KaruwakaMenu::onEditorMemo)}});
+    }
+
+    void listCheats() {
+        this->listFromTable(Tab::Cheats);
+        this->stepper(tr("スピード", "Speed"), tr("スピードハックの速さ（1.00 がふつう）", "Speedhack speed (1.00 = normal)"),
+            fmt::format("x{:.2f}", jp::num("speed")), 3);
         this->gap(4.f);
-        this->text(tr("スマート開始位置・練習の一発クリアのアイデア元: QOLMOD（TheSillyDoggo）",
-                      "Smart StartPos / Practice one-run idea: QOLMod by TheSillyDoggo"), 0.45f, {140, 140, 155});
+        this->text(tr("Noclip・スピードハック・リプレイ再生を使った挑戦は、クリアしても練習クリア扱いになります",
+                      "Runs using noclip, speedhack or replay playback end as a practice completion"), 0.45f, {140, 140, 155});
+    }
+
+    void listLevel() {
+        this->section(tr("おすすめ", "Discover"));
+        this->text(tr("DL が少ないのに、いいね率が高いレベルを探して「今日の 1 レベル」にします",
+                      "Finds a level with few downloads but a high like rate"), 0.48f, kSubText);
+        this->buttonRow({{tr("隠れた名作ガチャ", "Hidden Gems"), menu_selector(KaruwakaMenu::onGems)}}, "GJ_button_01.png");
+        this->listFromTable(Tab::Level);
+        this->text(tr("レベル画面のピンクの K++ ボタンから、ID コピー・詳細・プレビュー・リプレイ・Layout Map を使えます",
+                      "The pink K++ button on a level page has Copy ID, Details, Preview, Replays and Layout Map"), 0.45f, kSubText);
     }
 
     // ---------- 検索 ----------

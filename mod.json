@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.12.1",
+	"version": "v0.13.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -47,6 +47,18 @@
 			"type": "bool",
 			"name": "Hitboxes: practice only",
 			"description": "Show hitboxes only in practice mode.",
+			"default": false
+		},
+		"smart-startpos": {
+			"type": "bool",
+			"name": "Smart start position",
+			"description": "Adjust start positions so the gamemode, speed, size, dual, mirror and gravity match the portals before them. Idea from QOLMod by TheSillyDoggo.",
+			"default": true
+		},
+		"practice-complete": {
+			"type": "bool",
+			"name": "Practice one-run completion",
+			"description": "If you beat a level in practice mode in one run from 0% without using checkpoints, count it as a normal completion. Idea from QOLMod by TheSillyDoggo.",
 			"default": false
 		},
 		"font": {

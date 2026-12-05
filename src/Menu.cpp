@@ -283,6 +283,12 @@ protected:
         this->checkRow(menu, 1, "practice-music", tr("練習で本来の曲", "Practice: real song"),
             tr("練習モードでも、練習用の曲ではなく\nレベル本来の曲を流します。", "Play the level's own song\nin practice mode."));
 
+        // 右の列に続ける（左の列は当たり判定の子の項目が開く場所）
+        this->checkRow(menu, 3, "smart-startpos", tr("スマート開始位置", "Smart StartPos"),
+            tr("開始位置のゲームモード・速さ・\n大きさ・重力などを、手前の\nポータルに合わせて直します。\n\nアイデア元: QOLMOD（TheSillyDoggo）", "Fix the gamemode, speed, size,\ngravity etc. of start positions\nto match the portals before them.\n\nIdea from QOLMod (TheSillyDoggo)"));
+        this->checkRow(menu, 5, "practice-complete", tr("練習の一発クリア", "Practice 1-run"),
+            tr("練習モードでも、0% から\nチェックポイントを使わずに\n一回でクリアしたら\n通常のクリアにします。\n\nアイデア元: QOLMOD（TheSillyDoggo）", "In practice mode, a clear from 0%\nin one run without checkpoints\ncounts as a normal completion.\n\nIdea from QOLMod (TheSillyDoggo)"));
+
         if (Mod::get()->getSettingValue<bool>("show-hitboxes")) {
             this->subRow(menu, cell(0), "hitboxes-practice-only", tr("練習モードでのみ表示", "Practice mode only"));
         }
@@ -339,6 +345,7 @@ protected:
             fmt::format("{} かるわか", tr("作者", "Author")),
             tr("日本語の入力・表示と、GD の日本語化", "Japanese input, display and UI translation"),
             tr("MOD がない人には日本語がローマ字で見えます", "Players without this mod see romaji"),
+            tr("スマート開始位置・練習の一発クリアのアイデア元: QOLMOD（TheSillyDoggo）", "Smart StartPos / Practice 1-run idea: QOLMod by TheSillyDoggo"),
         };
         float y = kHeight - kPad - 50.f;
         for (auto const& line : lines) {
@@ -390,6 +397,9 @@ protected:
         }
         else if (setting == "practice-music") {
             jpApplyPracticeMusic();
+        }
+        else if (setting == "smart-startpos" || setting == "practice-complete") {
+            // 次にレベルに入ったとき・次のクリアから効く
         }
         else if (setting == "update-check") {
             // 次の起動から効く

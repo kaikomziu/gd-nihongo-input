@@ -9,6 +9,11 @@ GD の入力欄で IME（Microsoft IME・Google 日本語入力など）を使�
 3. `Geometry Dash\geode\mods` フォルダに入れて GD を起動
 4. コメント欄などの入力欄を選んで、IME をオンにして日本語を打つ
 
+## karuwaka menu（F2）
+ゲーム中に **F2** を押すと「karuwaka menu」が開く。
+- 日本語入力 ON/OFF … 入力欄で IME を使うかどうか（Geode の MOD 設定の「IME input」と同じ）
+- 表示言語は Windows の表示言語に合わせて日本語／英語が切り替わる（GD 本体には言語設定がないため）
+
 - 日本語を読むには、相手もこの MOD を入れている必要がある（入れていない人にはローマ字で見える）。
 - この MOD は Geode の公式 MOD 一覧（Geode Index）には載っていない。コードの大部分は AI（Claude）で書いている。
 - 試験版（ベータ）。不具合があったら Issues へ。
@@ -41,7 +46,8 @@ GD の入力欄で IME（Microsoft IME・Google 日本語入力など）を使�
 ## ファイル
 - `src/codec.cpp` … 日本語 ⇔ ASCII（ローマ字）の変換、挿入・削除
 - `src/LabelHook.cpp` … 表示（GDI で描いた画像に差し替え）
-- `src/InputHook.cpp` … IME 入力、入力欄の追跡、Backspace
+- `src/InputHook.cpp` … IME 入力、入力欄の追跡、Backspace、F2
+- `src/Menu.cpp` … karuwaka menu（F2 で開く設定画面）
 - `mod.json` … 設定（IME 入力のオン・オフ、フォント名、文字サイズ、フチ）
 
 ## ビルド

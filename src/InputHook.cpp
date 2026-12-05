@@ -12,6 +12,7 @@
 #include <atomic>
 
 #include "codec.hpp"
+#include "Menu.hpp"
 
 using namespace geode::prelude;
 
@@ -397,6 +398,12 @@ $on_mod(Loaded) {
     KeyboardInputEvent().listen([](KeyboardInputData& data) {
         if (data.action == KeyboardInputData::Action::Release) return ListenerResult::Propagate;
 
+        // F2 で karuwaka menu を開く（変換中は IME 側の操作なので開かない）
+        if (data.key == KEY_F2 && data.action == KeyboardInputData::Action::Press && !g_composing) {
+            jpOpenMenu();
+            return ListenerResult::Stop;
+        }
+
         // 日本語を含むクリップボードの貼り付け
         if (data.key == KEY_V && (data.modifiers & KeyboardModifier::Control)) {
             if (auto node = nodeFor(g_imeDelegate)) {
@@ -430,6 +437,14 @@ $on_mod(Loaded) {
 }
 
 } // namespace
+
+// 設定の変更を、いま選んでいる入力欄にすぐ反映する
+void jpApplyImeSetting() {
+    if (!g_imeDelegate) return;
+    auto node = nodeFor(g_imeDelegate);
+    bool enable = Mod::get()->getSettingValue<bool>("ime") && (node ? acceptsJapanese(node) : true);
+    setIme(enable);
+}
 
 // ゲームのウィンドウにフックを付ける（最初のメニュー表示時）
 class $modify(JPMenuLayer, MenuLayer) {

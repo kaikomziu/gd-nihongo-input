@@ -75,12 +75,6 @@ ToggleDef const kToggles[] = {
     {"auto-song-download", Tab::Level, "レベル画面", "Level page", "曲の自動ダウンロード", "Auto song download",
      "レベル画面を開いたら曲と効果音を自動でダウンロード", "Download the song and SFX when you open a level"},
 
-    {"thumbnails", Tab::Level, "レベル画面", "Level page", "レベルのサムネイル", "Level thumbnails",
-     "遊んだレベルの画面を撮って、一覧・レベル画面・プレビューに出す", "Snap levels you play; show them in lists and pages"},
-    {"thumbnails-download", Tab::Level, "レベル画面", "Level page", "みんなのサムネイルを使う", "Use shared thumbnails",
-     "遊んでいないレベルも、ほかの人が撮った画像を取ってきて出す", "Show thumbnails other players took", "thumbnails"},
-    {"thumbnails-share", Tab::Level, "レベル画面", "Level page", "自分のサムネイルを共有", "Share my thumbnails",
-     "撮ったレベルの画面をサーバーに送って、みんなが見られるようにする", "Send your snaps so others can see them", "thumbnails"},
     {"auto-ldm", Tab::Level, "レベル画面", "Level page", "自動で低画質モード", "Auto low detail mode",
      "低画質モードがあるレベルは最初から ON にする", "Turn on LDM automatically when a level has it"},
     {"discord-status", Tab::General, "Discord", "Discord", "Discord のステータス表示", "Discord status",
@@ -746,9 +740,12 @@ protected:
                       "Finds a level with few downloads but a high like rate"), 0.48f, kSubText);
         this->buttonRow({{tr("隠れた名作ガチャ", "Hidden Gems"), menu_selector(KaruwakaMenu::onGems)}}, "GJ_button_01.png");
         this->listFromTable(Tab::Level);
-        this->buttonRow({{tr("サムネイルのフォルダを開く", "Open thumbnail folder"), menu_selector(KaruwakaMenu::onThumbFolder)}});
-        this->text(tr("レベル画面のピンクの K++ ボタンから、ID コピー・詳細・プレビュー・リプレイ・Layout Map を使えます",
-                      "The pink K++ button on a level page has Copy ID, Details, Preview, Replays and Layout Map"), 0.45f, kSubText);
+        this->section("Level Thumbnails");
+        this->text(tr("レベルの画像を出す MOD「Level Thumbnails」を、今の GD に対応した版があれば\nGeode から入れられます（まだ対応していなければ、そう表示します）",
+                      "Install the Level Thumbnails mod from Geode when a version for your GD exists\n(tells you if there isn't one yet)"), 0.45f, kSubText);
+        this->buttonRow({{tr("Level Thumbnails を入れる", "Get Level Thumbnails"), menu_selector(KaruwakaMenu::onLevelThumbnails)}}, "GJ_button_01.png");
+        this->text(tr("レベル画面のピンクの K++ ボタンから、ID コピー・詳細・リプレイ・Layout Map を使えます",
+                      "The pink K++ button on a level page has Copy ID, Details, Replays and Layout Map"), 0.45f, kSubText);
     }
 
     // ---------- 検索 ----------
@@ -1220,7 +1217,7 @@ protected:
     void onGems(CCObject*) { jpOpenGems(); }
     void onEditorMemo(CCObject*) { jpOpenEditorMemo(); }
     void onClickFolder(CCObject*) { jpOpenClickFolder(); }
-    void onThumbFolder(CCObject*) { jpOpenThumbFolder(); }
+    void onLevelThumbnails(CCObject*) { jpOpenLevelThumbnails(); }
     void onShotFolder(CCObject*) { jpOpenScreenshotFolder(); }
     void onModSettings(CCObject*) { geode::openSettingsPopup(Mod::get()); }
 

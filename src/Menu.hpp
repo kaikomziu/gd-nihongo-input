@@ -23,8 +23,8 @@ std::string jpClickSoundName();
 int jpClickSoundCount();
 void jpOpenClickFolder();
 
-// サムネイルのフォルダ（Thumbs.cpp）
-void jpOpenThumbFolder();
+// Level Thumbnails を入れる（LtHelper.cpp）
+void jpOpenLevelThumbnails();
 
 // メニューを開くキーか（設定「menu-key」、初期値 F2）
 #include <Geode/cocos/robtop/keyboard_dispatcher/CCKeyboardDelegate.h>

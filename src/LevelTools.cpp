@@ -1,5 +1,5 @@
 // レベル画面（LevelInfoLayer）の便利機能
-//   ID のワンクリックコピー / 詳細情報の表示とコピー / Layout Map / 曲の自動ダウンロード
+//   ID のワンクリックコピー / 詳細情報の表示とコピー / リプレイ / Layout Map / 曲の自動ダウンロード
 #include <Geode/Geode.hpp>
 
 #include "Cfg.hpp"
@@ -14,9 +14,6 @@ using namespace geode::prelude;
 
 // クリアのリプレイ（Replay.cpp）
 void jpOpenReplays(GJGameLevel* level);
-
-// レベルのプレビュー（Extras2.cpp）
-void jpOpenLevelPreview(GJGameLevel* level);
 
 // あなたの記録（Stats.cpp）
 std::string jpLevelStatsLine(GJGameLevel* level);
@@ -291,18 +288,17 @@ class LevelToolsPopup : public Popup {
         B const buttons[] = {
             {"IDコピー", "Copy ID", menu_selector(LevelToolsPopup::onCopyId)},
             {"詳細", "Details", menu_selector(LevelToolsPopup::onDetails)},
-            {"プレビュー", "Preview", menu_selector(LevelToolsPopup::onPreview)},
             {"リプレイ", "Replays", menu_selector(LevelToolsPopup::onReplays)},
             {"Layout Map", "Layout Map", menu_selector(LevelToolsPopup::onLayout)},
         };
         // 2 列に並べる
-        for (int i = 0; i < 5; ++i) {
+        for (int i = 0; i < 4; ++i) {
             auto spr = ButtonSprite::create(ja() ? buttons[i].ja : buttons[i].en, 110, 110, 0.7f, true, "goldFont.fnt", "GJ_button_04.png", 26.f);
             spr->setScale(0.75f);
             auto btn = CCMenuItemSpriteExtra::create(spr, this, buttons[i].sel);
             int col = i % 2, row = i / 2;
-            float x = i == 4 ? size.width / 2 : size.width / 2 + (col == 0 ? -68.f : 68.f);
-            btn->setPosition({x, size.height - 70.f - row * 38.f});
+            float x = size.width / 2 + (col == 0 ? -68.f : 68.f);
+            btn->setPosition({x, size.height - 80.f - row * 44.f});
             menu->addChild(btn);
         }
         return true;
@@ -310,7 +306,6 @@ class LevelToolsPopup : public Popup {
 
     void onCopyId(CCObject*) { copyLevelId(m_level); }
     void onDetails(CCObject*) { showLevelDetails(m_level); }
-    void onPreview(CCObject*) { jpOpenLevelPreview(m_level); }
     void onReplays(CCObject*) { jpOpenReplays(m_level); }
     void onLayout(CCObject*) {
         if (auto p = LayoutPopup::create(m_level)) p->show();

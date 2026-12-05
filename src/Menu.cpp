@@ -71,6 +71,9 @@ ToggleDef const kToggles[] = {
     {"update-check", Tab::General, "アップデート", "Updates", "起動時に更新を確認", "Check for updates on start",
      "GitHub に新しいバージョンがあれば知らせる", "Tell me when a new version is on GitHub"},
 
+    {"auto-song-download", Tab::General, "レベル画面", "Level page", "曲の自動ダウンロード", "Auto song download",
+     "レベル画面を開いたら曲と効果音を自動でダウンロード", "Download the song and SFX when you open a level"},
+
     {"outline", Tab::Display, "日本語の文字", "Japanese text", "黒いフチ", "Outline",
      "日本語の文字に黒いフチを付ける", "Draw a black outline around Japanese text"},
 

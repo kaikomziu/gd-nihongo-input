@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.19.0",
+	"version": "v0.20.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -132,6 +132,12 @@
 			"name": "Menu key",
 			"description": "Key that opens karuwaka menu (F1-F12, Insert, Home, End, PageUp, PageDown).",
 			"default": "F2"
+		},
+		"auto-song-download": {
+			"type": "bool",
+			"name": "Auto song download",
+			"description": "Automatically download the song and SFX when you open a level page.",
+			"default": true
 		},
 		"font": {
 			"type": "string",

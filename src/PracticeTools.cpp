@@ -12,8 +12,9 @@
 
 using namespace geode::prelude;
 
-// スピードハックが効いているか（Extras.cpp）
+// スピードハックが効いているか（Extras.cpp）・リプレイを再生中か（Replay.cpp）
 bool jpSpeedhackActive();
+bool jpReplayPlaying();
 
 namespace {
 
@@ -144,7 +145,7 @@ class $modify(PTPlayLayer, PlayLayer) {
     // スピードハックを使ったら、その挑戦は記録しない
     void postUpdate(float dt) {
         PlayLayer::postUpdate(dt);
-        if (jpSpeedhackActive()) m_fields->noclipUsed = true;
+        if (jpSpeedhackActive() || jpReplayPlaying()) m_fields->noclipUsed = true;
     }
 
     // ---------- Noclip（壁抜け） ----------

@@ -8,8 +8,9 @@
 
 using namespace geode::prelude;
 
-// スピードハックが効いているか（Extras.cpp）
+// スピードハックが効いているか（Extras.cpp）・リプレイを再生中か（Replay.cpp）
 bool jpSpeedhackActive();
+bool jpReplayPlaying();
 
 namespace {
 
@@ -90,7 +91,7 @@ public:
     void refresh() {
         m_fps->setVisible(setting("show-fps"));
         m_keys->setVisible(setting("show-keys"));
-        m_safe->setVisible(setting("noclip") || jpSpeedhackActive());
+        m_safe->setVisible(setting("noclip") || jpSpeedhackActive() || jpReplayPlaying());
     }
 
     void update(float dt) override {

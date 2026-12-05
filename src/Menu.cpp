@@ -121,6 +121,9 @@ ToggleDef const kToggles[] = {
     {"auto-screenshot", Tab::Play, "スクリーンショット", "Screenshots", "クリア時に自動スクショ", "Auto screenshot on clear",
      "クリアした瞬間の画面を PNG で保存する", "Save a PNG when you beat a level"},
 
+    {"save-replays", Tab::Play, "リプレイ", "Replays", "クリアのリプレイを保存", "Save clear replays",
+     "0% から通常クリアしたら入力を保存。レベル画面の「リプレイ」で再生", "Save your inputs on a clear; play from the level page"},
+
     {"no-slider-limit", Tab::Play, "エディター", "Editor", "スライダー制限なし", "No slider limit",
      "スライダーをいつもの最小・最大より先まで動かせる", "Let sliders go past their min and max"},
 

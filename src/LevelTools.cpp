@@ -9,6 +9,9 @@
 
 using namespace geode::prelude;
 
+// クリアのリプレイ（Replay.cpp）
+void jpOpenReplays(GJGameLevel* level);
+
 // レベルのプレビュー（Extras2.cpp）
 void jpOpenLevelPreview(GJGameLevel* level);
 
@@ -274,6 +277,7 @@ class $modify(LTLevelInfoLayer, LevelInfoLayer) {
         makeBtn(tr("IDコピー", "Copy ID"), menu_selector(LTLevelInfoLayer::onCopyLevelID), {48.f, 22.f}, "GJ_button_04.png");
         makeBtn(tr("詳細", "Details"), menu_selector(LTLevelInfoLayer::onLevelDetails), {118.f, 22.f}, "GJ_button_04.png");
         makeBtn(tr("プレビュー", "Preview"), menu_selector(LTLevelInfoLayer::onLevelPreview), {196.f, 22.f}, "GJ_button_04.png");
+        makeBtn(tr("リプレイ", "Replays"), menu_selector(LTLevelInfoLayer::onReplays), {276.f, 22.f}, "GJ_button_04.png");
 
         // プレイボタンの横: Layout Map
         CCPoint layoutPos = {win.width / 2 + 75.f, win.height / 2 + 51.f};
@@ -317,6 +321,7 @@ class $modify(LTLevelInfoLayer, LevelInfoLayer) {
     }
 
     void onLevelPreview(CCObject*) { jpOpenLevelPreview(m_level); }
+    void onReplays(CCObject*) { jpOpenReplays(m_level); }
 
     void onLayoutMap(CCObject*) {
         if (!m_level) return;

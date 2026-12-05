@@ -2,6 +2,10 @@
 #include <Geode/Geode.hpp>
 
 #include <cctype>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
+#include <unordered_set>
 #include <unordered_map>
 
 #include "Translate.hpp"
@@ -513,6 +517,52 @@ std::pair<char const*, char const*> const kDict[] = {
     {"Load Data", "データを読み込む"},
     {"Save Data", "データを保存"},
 
+    // ---- 設定画面（オプション）の項目 ----
+    {"Visual", "見た目"},
+    {"Keys", "キー"},
+    {"Effect", "エフェクト"},
+    {"Faster Reset", "リセットを速く"},
+    {"Percentage", "パーセント"},
+    {"Show Time", "時間を表示"},
+    {"Disable Portal Guide", "ポータルのガイドを消す"},
+    {"Click Between Steps", "ステップ間のクリック"},
+    {"Click On Steps", "ステップごとのクリック"},
+    {"Disable Thumbstick", "スティックを無効にする"},
+    {"Progress Bar", "進行バー"},
+    {"Creator Controls", "作者の操作設定"},
+    {"Default Mini Icon", "ミニのアイコンを標準に"},
+    {"Teleport Color", "テレポートの色"},
+    {"Fire Color", "炎の色"},
+    {"Trail Color", "軌跡の色"},
+    {"Orb Guide", "オーブのガイド"},
+    {"Disable Orb Scale", "オーブの拡大をなくす"},
+    {"Orb Scale", "オーブの拡大"},
+    {"Shake", "揺れ"},
+    {"Hide Practice Buttons", "練習ボタンを隠す"},
+    {"For Start Pos", "開始位置でも"},
+    {"Quick-Checkpoints", "チェックポイントを多めに"},
+    {"Hide Playtest Text", "テストプレイの文字を隠す"},
+    {"Hitbox On Death", "死亡時に当たり判定を表示"},
+    {"On Death", "死亡時"},
+    {"Highlight", "強調"},
+    {"Disable Checkpoints", "チェックポイントを無効にする"},
+    {"Draw Trigger Boxes", "トリガーの範囲を表示"},
+    {"Playtest No UI", "テストプレイで UI を隠す"},
+    {"Playtest Music", "テストプレイで音楽"},
+    {"Effect Lines", "エフェクトの線"},
+    {"Duration Lines", "長さの線"},
+    {"Grid On Top", "グリッドを手前に"},
+    {"Skip Death Triggers", "死亡トリガーを飛ばす"},
+    {"Practice Music Sync", "練習で音楽を合わせる"},
+    {"Music Offset", "音楽のずれ"},
+    {"Gameplay Offset", "操作のずれ"},
+    {"Hide Background", "背景を隠す"},
+    {"Hide Ground", "地面を隠す"},
+    {"Low Detail Mode", "低画質モード"},
+    {"Hitbox Trail", "当たり判定の軌跡"},
+    {"Practice Hitboxes", "練習で当たり判定を表示"},
+    {"Enable Player Squeeze", "プレイヤーのつぶれを有効に"},
+
     // ---- アイコン（ガレージ） ----
     {"Icon", "アイコン"},
     {"Icons", "アイコン"},
@@ -714,7 +764,35 @@ std::optional<std::string> translateUi(std::string_view en) {
         return "挑戦 " + std::string(en.substr(8));
     }
 
+    noteUntranslated(en);
     return std::nullopt;
+}
+
+void noteUntranslated(std::string_view en, bool batched) {
+    // 英字が 2 文字以上ある ASCII だけ（数字だけ・記号だけは記録しない）
+    if (en.size() < 2 || en.size() > 120) return;
+    int letters = 0;
+    for (char c : en) {
+        auto u = static_cast<unsigned char>(c);
+        if (u >= 0x80 || c == '{' || c == '\n') return;
+        if (std::isalpha(u)) ++letters;
+    }
+    if (letters < 2) return;
+
+    static std::mutex mtx;
+    static std::unordered_set<std::string> seen;
+    static int written = 0;
+    std::lock_guard lock(mtx);
+    std::string line = batched ? "[batched] " + std::string(en) : std::string(en);
+    if (!seen.insert(line).second || written >= 5000) return;
+    ++written;
+
+    static auto path = std::filesystem::path(Mod::get()->getSaveDir().native()) / "untranslated.txt";
+    static bool first = true;
+    // 起動ごとに作り直す
+    std::ofstream out(path, first ? std::ios::binary | std::ios::trunc : std::ios::binary | std::ios::app);
+    first = false;
+    out << line << "\n";
 }
 
 } // namespace jp

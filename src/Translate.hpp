@@ -13,6 +13,9 @@ std::optional<std::string> translateUi(std::string_view en);
 // 「日本語化」が ON か
 bool translateEnabled();
 
+// 訳せなかった英語を記録する（MOD のセーブフォルダの untranslated.txt）。batched はまとめ描きのラベル
+void noteUntranslated(std::string_view en, bool batched = false);
+
 // 辞書の日本語で使っている文字の一覧（Geode 用の日本語フォントを作るときに使う）
 std::vector<char32_t> dictChars();
 

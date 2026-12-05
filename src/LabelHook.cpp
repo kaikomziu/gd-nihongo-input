@@ -187,7 +187,13 @@ class $modify(JPLabel, CCLabelBMFont) {
 
     // 日本語化: 辞書にある英語なら日本語に置き換えた文字列を返す
     std::optional<std::string> jpTranslate(char const* str) {
-        if (!str || !jp::translateEnabled() || this->getIsBatched()) return std::nullopt;
+        if (!str || !jp::translateEnabled()) return std::nullopt;
+        if (this->getIsBatched()) {
+            // まとめ描きのラベルは日本語を描けないので訳さない（記録だけ）
+            if (!jp::translateUi(str)) return std::nullopt;
+            jp::noteUntranslated(str, true);
+            return std::nullopt;
+        }
         return jp::translateUi(str);
     }
 

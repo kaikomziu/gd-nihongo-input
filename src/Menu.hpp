@@ -14,6 +14,10 @@ void jpOpenScreenshotFolder();
 // Discord のステータスを今の設定で送り直す（Discord.cpp）
 void jpRefreshDiscord();
 
+// エディターの書き換えを設定に合わせる・メモを開く（Editor.cpp）
+void jpApplyEditorPatches();
+void jpOpenEditorMemo();
+
 // メニューを開くキーか（設定「menu-key」、初期値 F2）
 #include <Geode/cocos/robtop/keyboard_dispatcher/CCKeyboardDelegate.h>
 bool jpIsMenuKey(cocos2d::enumKeyCodes key);

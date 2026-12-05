@@ -118,6 +118,13 @@ ToggleDef const kToggles[] = {
     {"no-slider-limit", Tab::Play, "エディター", "Editor", "スライダー制限なし", "No slider limit",
      "スライダーをいつもの最小・最大より先まで動かせる", "Let sliders go past their min and max"},
 
+    {"editor-zoom-unlimited", Tab::Play, "エディター", "Editor", "ズーム上限解除", "No zoom limit",
+     "エディターで 10 倍より大きくズームできる", "Zoom in past 10x in the editor"},
+    {"editor-object-unlimited", Tab::Play, "エディター", "Editor", "オブジェクト制限解除", "No object limit",
+     "エディターに 80,000 個より多く置ける", "Place more than 80,000 objects"},
+    {"editor-clipboard", Tab::Play, "エディター", "Editor", "コピペ拡張", "Clipboard copy/paste",
+     "Ctrl+Shift+C / V で PC のクリップボード経由でコピペ", "Ctrl+Shift+C / V through the PC clipboard"},
+
     {"noclip", Tab::Play, "チート", "Cheats", "Noclip（壁抜け）", "Noclip",
      "当たっても死なない。助かった挑戦は記録に残らない", "You won't die. Saved runs are not recorded"},
 };
@@ -645,6 +652,10 @@ protected:
 
     void listPlay() {
         this->listFromTable(Tab::Play);
+        this->section(tr("エディターのメモ", "Editor notes"));
+        this->text(tr("レベルごとにメモを残せます。エディターで Ctrl+Shift+M か、\nエディターのポーズ画面の「メモ」から開けます。",
+                      "Keep notes per level. Open with Ctrl+Shift+M in the editor\nor the Notes button in the editor pause menu."), 0.45f, kSubText);
+        this->buttonRow({{tr("メモを開く", "Open notes"), menu_selector(KaruwakaMenu::onEditorMemo)}});
         this->gap(4.f);
         this->text(tr("スマート開始位置・練習の一発クリアのアイデア元: QOLMOD（TheSillyDoggo）",
                       "Smart StartPos / Practice one-run idea: QOLMod by TheSillyDoggo"), 0.45f, {140, 140, 155});
@@ -1035,6 +1046,9 @@ protected:
                 Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             }
         }
+        else if (setting.starts_with("editor-")) {
+            jpApplyEditorPatches();
+        }
         else if (setting == "discord-status") {
             jpRefreshDiscord();
         }
@@ -1090,6 +1104,7 @@ protected:
     void onCheckUpdate(CCObject*) { jpCheckUpdate(true); }
 
     void onGems(CCObject*) { jpOpenGems(); }
+    void onEditorMemo(CCObject*) { jpOpenEditorMemo(); }
     void onShotFolder(CCObject*) { jpOpenScreenshotFolder(); }
     void onModSettings(CCObject*) { geode::openSettingsPopup(Mod::get()); }
 

@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.22.0",
+	"version": "v0.23.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -156,6 +156,24 @@
 			"name": "Discord application ID",
 			"description": "Application ID from the Discord Developer Portal (the app name is shown as 'Playing ...').",
 			"default": ""
+		},
+		"editor-zoom-unlimited": {
+			"type": "bool",
+			"name": "Editor: no zoom limit",
+			"description": "Zoom in the editor past 10x.",
+			"default": false
+		},
+		"editor-object-unlimited": {
+			"type": "bool",
+			"name": "Editor: no object limit",
+			"description": "Place more than 80,000 objects in the editor.",
+			"default": false
+		},
+		"editor-clipboard": {
+			"type": "bool",
+			"name": "Editor: clipboard copy/paste",
+			"description": "Ctrl+Shift+C / Ctrl+Shift+V copy and paste objects through the PC clipboard (share them with friends or between levels).",
+			"default": true
 		},
 		"font": {
 			"type": "string",

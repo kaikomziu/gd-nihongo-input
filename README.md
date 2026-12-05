@@ -1,4 +1,4 @@
-# Nihongo Input（Geometry Dash / Geode MOD）
+# karuwaka super mod++（Geometry Dash / Geode MOD）
 
 GD の入力欄で IME（Microsoft IME・Google 日本語入力など）を使って日本語を打てるようにし、ゲーム内のテキストで日本語を表示する MOD。
 対象: Geode v6.1.0 / GD 2.2091（Windows）

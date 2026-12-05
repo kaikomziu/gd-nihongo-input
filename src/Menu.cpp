@@ -269,6 +269,8 @@ protected:
             tr("ゲームのメニューやボタンを\n日本語にします。", "Translate menus and buttons\ninto Japanese."));
         this->checkRow(menu, 1, "ime", tr("日本語入力", "Japanese input"),
             tr("入力欄で IME（日本語入力）を\n使えるようにします。", "Use the IME (Japanese input)\nin text fields."));
+        this->checkRow(menu, 2, "update-check", tr("更新を確認", "Update check"),
+            tr("起動したとき、GitHub に\n新しいバージョンがあるか確認します。", "Check GitHub for a new\nversion when the game starts."));
     }
 
     void buildDisplay(CCMenu* menu) {
@@ -304,8 +306,14 @@ protected:
         auto spr = ButtonSprite::create("GitHub", "goldFont.fnt", "GJ_button_04.png", 0.8f);
         spr->setScale(0.7f);
         auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(KaruwakaMenu::onGithub));
-        btn->setPosition({bodyX() + bodyW() / 2, kPad + 30.f});
+        btn->setPosition({bodyX() + bodyW() / 2 - 60.f, kPad + 30.f});
         menu->addChild(btn);
+
+        auto updSpr = ButtonSprite::create(tr("更新を確認", "Check update"), "goldFont.fnt", "GJ_button_01.png", 0.8f);
+        updSpr->setScale(0.7f);
+        auto updBtn = CCMenuItemSpriteExtra::create(updSpr, this, menu_selector(KaruwakaMenu::onCheckUpdate));
+        updBtn->setPosition({bodyX() + bodyW() / 2 + 50.f, kPad + 30.f});
+        menu->addChild(updBtn);
     }
 
     // ---------- 操作 ----------
@@ -325,6 +333,9 @@ protected:
 
         if (setting == "ime") {
             jpApplyImeSetting();
+        }
+        else if (setting == "update-check") {
+            // 次の起動から効く
         }
         else {
             // 日本語化・フチ: 今の画面のラベルを作り直す。日本語化はメニューの言語も変わる
@@ -557,6 +568,8 @@ protected:
         if (glm->m_uploadActionDelegate == this) glm->m_uploadActionDelegate = nullptr;
         Popup::onClose(sender);
     }
+
+    void onCheckUpdate(CCObject*) { jpCheckUpdate(true); }
 
     void onGithub(CCObject*) {
         utils::web::openLinkInBrowser("https://github.com/kaikomziu/gd-nihongo-input");

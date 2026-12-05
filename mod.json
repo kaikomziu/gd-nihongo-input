@@ -1,0 +1,44 @@
+{
+	"geode": "6.1.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "karuwaka.nihongo-input",
+	"name": "Nihongo Input",
+	"version": "v0.3.0",
+	"developer": "karuwaka",
+	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
+	"tags": ["interface", "online", "utility"],
+	"settings": {
+		"ime": {
+			"type": "bool",
+			"name": "IME input",
+			"description": "Use the Windows IME (Japanese input) in text fields.",
+			"default": true
+		},
+		"font": {
+			"type": "string",
+			"name": "Font",
+			"description": "Windows font name used to draw Japanese text (e.g. Meiryo, Yu Gothic UI, MS Gothic).",
+			"default": "Meiryo"
+		},
+		"font-scale": {
+			"type": "float",
+			"name": "Font size",
+			"description": "Size of Japanese text compared to the normal font.",
+			"default": 1.0,
+			"min": 0.5,
+			"max": 2.0,
+			"control": {
+				"slider": true,
+				"slider-step": 0.05
+			}
+		},
+		"outline": {
+			"type": "bool",
+			"name": "Outline",
+			"description": "Draw a black outline like the normal big font.",
+			"default": true
+		}
+	}
+}

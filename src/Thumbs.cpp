@@ -157,6 +157,7 @@ bool captureThumb(PlayLayer* pl) {
     hide(pl->m_uiLayer);
     hide(pl->m_progressBar);
     hide(pl->m_percentageLabel);
+    hide(pl->m_attemptLabel); // 「挑戦 1」
     hide(pl->getChildByID("overlay"_spr));
     for (auto child : CCArrayExt<CCNode*>(scene->getChildren())) {
         if (child != pl) hide(child); // ポップアップなど
@@ -328,13 +329,21 @@ class $modify(THPlayLayer, PlayLayer) {
 };
 
 class $modify(THLevelCell, LevelCell) {
+    // 欄の右側に画像をはっきり出し、左へ向かって欄の背景の色に溶け込ませる（Level Thumbnails と同じ見せ方）
     void addThumb() {
         if (!m_backgroundLayer || m_backgroundLayer->getChildByID("thumbnail"_spr)) return;
         auto tex = thumbTexture(m_level);
         if (!tex) return;
-        auto img = thumbFill(tex, {m_width, m_height}, 110, {200, 200, 200});
-        img->setID("thumbnail"_spr);
-        m_backgroundLayer->addChild(img, 1); // 背景の色の上、文字やボタン（m_mainLayer）の下
+        float w = m_width * 0.58f, h = m_height;
+        auto node = CCNode::create();
+        node->setID("thumbnail"_spr);
+        node->setPosition({m_width - w, 0.f});
+        node->addChild(thumbFill(tex, {w, h}, 255, {210, 210, 210}));
+        auto bg = m_backgroundLayer->getColor();
+        auto fade = CCLayerGradient::create({bg.r, bg.g, bg.b, 255}, {bg.r, bg.g, bg.b, 0}, {1.f, 0.f});
+        fade->setContentSize({w * 0.6f, h});
+        node->addChild(fade);
+        m_backgroundLayer->addChild(node, 1); // 背景の色の上、文字やボタン（m_mainLayer）の下
     }
 
     void loadFromLevel(GJGameLevel* level) {

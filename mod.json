@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.32.0",
+	"version": "v0.33.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -90,6 +90,24 @@
 			"name": "Show inputs",
 			"description": "Show which buttons (left, jump, right) you are pressing.",
 			"default": false
+		},
+		"lt-hide-overlay": {
+			"type": "bool",
+			"name": "Hide overlay in thumbnails",
+			"description": "Hide this mod's FPS, inputs and death markers when Level Thumbnails takes a thumbnail.",
+			"default": true
+		},
+		"lt-suggest": {
+			"type": "bool",
+			"name": "Suggest taking thumbnails",
+			"description": "When you beat a level that seems to have no thumbnail, tell you that you can take one.",
+			"default": true
+		},
+		"lt-shot-key": {
+			"type": "string",
+			"name": "Thumbnail key",
+			"description": "Key to take a Level Thumbnails thumbnail while playing.",
+			"default": "F9"
 		},
 		"keys-cps": {
 			"type": "bool",

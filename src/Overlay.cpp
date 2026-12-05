@@ -305,6 +305,7 @@ class $modify(OVPlayLayer, PlayLayer) {
                 mark->setColor({255, 70, 70});
                 mark->setOpacity(170);
                 mark->setPosition(pos);
+                mark->setTag(0x4b2b2b); // Level Thumbnails の撮影のときに隠す目印（LtLink.cpp）
                 m_objectLayer->addChild(mark, 9999);
             }
         }

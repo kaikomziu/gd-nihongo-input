@@ -25,6 +25,7 @@ void jpOpenClickFolder();
 
 // Level Thumbnails を入れる（LtHelper.cpp）
 void jpOpenLevelThumbnails();
+void jpTakeLevelThumbnail(); // LtLink.cpp: プレイ中なら Level Thumbnails でサムネイルを撮る
 
 // メニューを開くキーか（設定「menu-key」、初期値 F2）
 #include <Geode/cocos/robtop/keyboard_dispatcher/CCKeyboardDelegate.h>

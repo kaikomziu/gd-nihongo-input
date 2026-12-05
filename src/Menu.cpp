@@ -5,6 +5,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/binding/CCMenuItemToggler.hpp>
 #include <Geode/binding/FLAlertLayer.hpp>
+#include <Geode/ui/GeodeUI.hpp>
 #include <Geode/ui/NineSlice.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/ui/Notification.hpp>
@@ -19,6 +20,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <filesystem>
 #include <functional>
 #include <vector>
 
@@ -74,6 +76,11 @@ ToggleDef const kToggles[] = {
 
     {"auto-song-download", Tab::Level, "レベル画面", "Level page", "曲の自動ダウンロード", "Auto song download",
      "レベル画面を開いたら曲と効果音を自動でダウンロード", "Download the song and SFX when you open a level"},
+
+    {"lt-hide-overlay", Tab::Level, "Level Thumbnails 連携", "Level Thumbnails link", "撮影のときにこの MOD の表示を隠す", "Hide this mod in thumbnails",
+     "FPS・キー表示・死んだ位置の × などをサムネイルに写さない", "Keep FPS, inputs and death markers out of thumbnails"},
+    {"lt-suggest", Tab::Level, "Level Thumbnails 連携", "Level Thumbnails link", "クリア時に撮影をすすめる", "Suggest thumbnails on clear",
+     "サムネイルがなさそうなレベルをクリアしたら知らせる", "Tell me when a level I beat seems to have no thumbnail"},
 
     {"auto-ldm", Tab::Level, "レベル画面", "Level page", "自動で低画質モード", "Auto low detail mode",
      "低画質モードがあるレベルは最初から ON にする", "Turn on LDM automatically when a level has it"},
@@ -146,6 +153,31 @@ ToggleDef const kToggles[] = {
 ToggleDef const* findToggle(std::string_view key) {
     for (auto const& d : kToggles) if (key == d.key) return &d;
     return nullptr;
+}
+
+// Level Thumbnails 本体のチェック項目（設定名の前に lt: をつける）
+ToggleDef const kLtToggles[] = {
+    {"lt:enable-thumbnail-taking", Tab::Level, "", "", "ゲーム内でサムネイル撮影", "In-game thumbnail taking",
+     "ポーズ画面に撮影ボタンを出す（キーで撮るのにも必要）", "Show the screenshot button in the pause menu (needed for the key too)"},
+    {"lt:show-in-browser", Tab::Level, "", "", "一覧にサムネイルを出す", "Thumbnails in lists",
+     "レベルの一覧の各行にサムネイルを出す", "Show thumbnails in level lists"},
+    {"lt:level-bg", Tab::Level, "", "", "レベル画面の背景", "Level page background",
+     "レベル画面の背景にサムネイルを出す", "Use the thumbnail as the level page background"},
+    {"lt:level-bg-blur", Tab::Level, "", "", "背景をぼかす", "Blur the background",
+     "レベル画面の背景のサムネイルをぼかす", "Blur the level page background"},
+    {"lt:thumbnailButton", Tab::Level, "", "", "レベル画面のサムネイルボタン", "Thumbnail button",
+     "レベル画面の左にサムネイルを大きく見るボタンを出す", "Button on the level page to view the thumbnail"},
+};
+
+Mod* ltMod() { return Loader::get()->getLoadedMod("cdc.level_thumbnails"); }
+
+// チェックの今の値（lt: なら Level Thumbnails の設定）
+bool flagFor(std::string const& key) {
+    if (key.starts_with("lt:")) {
+        auto lt = ltMod();
+        return lt && lt->getSettingValue<bool>(key.substr(3));
+    }
+    return jp::flag(key);
 }
 
 // メニューを開くキーの候補
@@ -504,13 +536,13 @@ protected:
             auto on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
             auto toggler = CCMenuItemToggler::create(off, on, this, menu_selector(KaruwakaMenu::onCheck));
             toggler->setScale(child ? 0.42f : 0.5f);
-            toggler->toggle(jp::flag(s));
+            toggler->toggle(flagFor(s));
             toggler->setUserObject(CCString::create(s));
             toggler->setPosition({x + 16.f, y + h / 2});
             menu->addChild(toggler); // 先に置いたものが優先されるので、チェックと★をカードより先に置く
 
             float starSpace = 0.f;
-            if (!child) {
+            if (!child && !s.starts_with("lt:")) {
                 // お気に入りの★（右端）
                 auto star = CCSprite::createWithSpriteFrameName("GJ_starsIcon_001.png");
                 star->setScale(0.6f);
@@ -556,6 +588,8 @@ protected:
         for (auto const& d : kToggles) {
             if (d.tab != tab) continue;
             if (d.parent && !jp::flag(d.parent)) continue;
+            // Level Thumbnails 連携の項目は、Level Thumbnails が入っているときだけ
+            if (std::string_view(d.key).starts_with("lt-") && !ltMod()) continue;
             if (!lastSec || std::string_view(lastSec) != d.secJa) {
                 this->section(ja() ? d.secJa : d.secEn);
                 lastSec = d.secJa;
@@ -751,10 +785,36 @@ protected:
                       "Finds a level with few downloads but a high like rate"), 0.48f, kSubText);
         this->buttonRow({{tr("隠れた名作ガチャ", "Hidden Gems"), menu_selector(KaruwakaMenu::onGems)}}, "GJ_button_01.png");
         this->listFromTable(Tab::Level);
-        this->section("Level Thumbnails");
-        this->text(tr("レベルの画像を出す MOD「Level Thumbnails」を、今の GD に対応した版があれば\nGeode から入れられます（まだ対応していなければ、そう表示します）",
-                      "Install the Level Thumbnails mod from Geode when a version for your GD exists\n(tells you if there isn't one yet)"), 0.45f, kSubText);
-        this->buttonRow({{tr("Level Thumbnails を入れる", "Get Level Thumbnails"), menu_selector(KaruwakaMenu::onLevelThumbnails)}}, "GJ_button_01.png");
+        if (auto lt = ltMod()) {
+            // 連携（この MOD の設定）の続き
+            this->stepper(tr("サムネイル撮影キー", "Thumbnail key"), tr("プレイ中に押すと Level Thumbnails で撮る", "Press while playing to take a thumbnail"),
+                jp::text("lt-shot-key").empty() ? std::string("F9") : jp::text("lt-shot-key"), 9);
+            this->buttonRow({{tr("いま撮る（プレイ中）", "Take now (while playing)"), menu_selector(KaruwakaMenu::onLtShot)}});
+
+            // Level Thumbnails 本体の設定
+            this->section(tr("Level Thumbnails の設定", "Level Thumbnails settings"));
+            for (auto const& d : kLtToggles) this->toggle(d);
+            this->stepper(tr("背景の暗さ", "Background darkening"), tr("1〜255（大きいほど暗い）", "1 - 255 (higher = darker)"),
+                fmt::format("{}", lt->getSettingValue<int64_t>("darkening")), 10);
+            this->stepper(tr("ぼかしの強さ", "Blur strength"), tr("1〜10", "1 - 10"),
+                fmt::format("{}", lt->getSettingValue<int64_t>("blur-strength")), 11);
+            this->stepper(tr("背景の画質", "Background quality"), tr("低いほど読み込みが速い", "Lower loads faster"),
+                [&] {
+                    auto q = lt->getSettingValue<std::string>("level-bg-quality");
+                    if (!ja()) return q;
+                    return std::string(q == "Low" ? "低" : q == "Medium" ? "中" : "高");
+                }(), 12);
+            this->buttonRow({
+                {tr("Level Thumbnails の設定を開く", "Open its settings"), menu_selector(KaruwakaMenu::onLtSettings)},
+                {tr("キャッシュを消す", "Clear cache"), menu_selector(KaruwakaMenu::onLtClearCache)},
+            });
+        }
+        else {
+            this->section("Level Thumbnails");
+            this->text(tr("レベルの画像を出す MOD「Level Thumbnails」を、今の GD に対応した版があれば\nGeode から入れられます（まだ対応していなければ、そう表示します）",
+                          "Install the Level Thumbnails mod from Geode when a version for your GD exists\n(tells you if there isn't one yet)"), 0.45f, kSubText);
+            this->buttonRow({{tr("Level Thumbnails を入れる", "Get Level Thumbnails"), menu_selector(KaruwakaMenu::onLevelThumbnails)}}, "GJ_button_01.png");
+        }
         this->text(tr("レベル画面のピンクの K++ ボタンから、ID コピー・詳細・リプレイ・Layout Map を使えます",
                       "The pink K++ button on a level page has Copy ID, Details, Replays and Layout Map"), 0.45f, kSubText);
     }
@@ -1132,6 +1192,11 @@ protected:
         auto toggler = static_cast<CCMenuItemToggler*>(sender);
         std::string setting = static_cast<CCString*>(toggler->getUserObject())->getCString();
         bool next = !toggler->isToggled();
+        if (setting.starts_with("lt:")) {
+            // Level Thumbnails 本体の設定
+            if (auto lt = ltMod()) lt->setSettingValue<bool>(setting.substr(3), next);
+            return;
+        }
         Mod::get()->setSettingValue<bool>(setting, next);
 
         if (setting == "ime") {
@@ -1179,6 +1244,38 @@ protected:
             if (v > hi) v = lo;
             if (v < lo) v = hi;
             mod->setSettingValue<int64_t>(key, v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 == 9) {
+            auto cur = jp::text("lt-shot-key");
+            if (cur.empty()) cur = "F9";
+            int n = int(std::size(kMenuKeys)), i = 8;
+            for (int k = 0; k < n; ++k) if (cur == kMenuKeys[k].name) i = k;
+            i = (i + dir + n) % n;
+            mod->setSettingValue<std::string>("lt-shot-key", kMenuKeys[i].name);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 >= 10 && tag / 2 <= 12) {
+            auto lt = ltMod();
+            if (!lt) return;
+            if (tag / 2 == 10) {
+                auto v = std::clamp<int64_t>(lt->getSettingValue<int64_t>("darkening") + dir * 15, 1, 255);
+                lt->setSettingValue<int64_t>("darkening", v);
+            }
+            else if (tag / 2 == 11) {
+                auto v = std::clamp<int64_t>(lt->getSettingValue<int64_t>("blur-strength") + dir, 1, 10);
+                lt->setSettingValue<int64_t>("blur-strength", v);
+            }
+            else {
+                char const* qs[3] = {"Low", "Medium", "High"};
+                auto cur = lt->getSettingValue<std::string>("level-bg-quality");
+                int i = 2;
+                for (int k = 0; k < 3; ++k) if (cur == qs[k]) i = k;
+                i = (i + dir + 3) % 3;
+                lt->setSettingValue<std::string>("level-bg-quality", qs[i]);
+            }
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }
@@ -1245,6 +1342,38 @@ protected:
     void onEditorMemo(CCObject*) { jpOpenEditorMemo(); }
     void onClickFolder(CCObject*) { jpOpenClickFolder(); }
     void onLevelThumbnails(CCObject*) { jpOpenLevelThumbnails(); }
+
+    void onLtShot(CCObject*) {
+        if (!PlayLayer::get()) {
+            Notification::create(tr("プレイ中に使えます", "Use this while playing"), NotificationIcon::Info, 2.f)->show();
+            return;
+        }
+        this->close();
+        Loader::get()->queueInMainThread([] { jpTakeLevelThumbnail(); });
+    }
+
+    void onLtSettings(CCObject*) {
+        if (auto lt = ltMod()) geode::openSettingsPopup(lt);
+    }
+
+    void onLtClearCache(CCObject*) {
+        auto lt = ltMod();
+        if (!lt) return;
+        createQuickPopup(tr("キャッシュを消す", "Clear cache"),
+            tr("Level Thumbnails が保存したサムネイルの画像を消します。\nGD を再起動すると反映されます。",
+               "Deletes the thumbnail images Level Thumbnails saved.\nRestart GD to apply."),
+            tr("やめる", "Cancel"), tr("消す", "Delete"),
+            [](FLAlertLayer*, bool yes) {
+                if (!yes) return;
+                auto lt = ltMod();
+                if (!lt) return;
+                std::error_code ec;
+                auto dir = std::filesystem::path(lt->getSaveDir().native()) / "cache";
+                std::filesystem::remove_all(dir, ec);
+                Notification::create(ec ? tr("消せませんでした", "Couldn't delete it") : tr("消しました（再起動で反映）", "Deleted (restart to apply)"),
+                    ec ? NotificationIcon::Error : NotificationIcon::Success, 2.5f)->show();
+            });
+    }
     void onShotFolder(CCObject*) { jpOpenScreenshotFolder(); }
     void onModSettings(CCObject*) { geode::openSettingsPopup(Mod::get()); }
 
@@ -1274,6 +1403,12 @@ public:
 };
 
 } // namespace
+
+// キーの名前（F9 など）が押したキーと同じか（LtLink.cpp でも使う）
+bool jpKeyNameIs(std::string const& name, enumKeyCodes key) {
+    for (auto const& k : kMenuKeys) if (name == k.name) return key == k.code;
+    return false;
+}
 
 bool jpIsMenuKey(enumKeyCodes key) {
     auto name = menuKeyName();

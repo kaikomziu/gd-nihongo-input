@@ -1,6 +1,8 @@
 // レベル画面（LevelInfoLayer）の便利機能
 //   ID のワンクリックコピー / 詳細情報の表示とコピー / Layout Map / 曲の自動ダウンロード
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/LevelInfoLayer.hpp>
 #include <Geode/ui/NineSlice.hpp>
 #include <Geode/ui/Notification.hpp>
@@ -20,7 +22,7 @@ std::string jpLevelStatsLine(GJGameLevel* level);
 
 namespace {
 
-bool ja() { return Mod::get()->getSettingValue<bool>("translate"); }
+bool ja() { return jp::flag("translate"); }
 char const* tr(char const* jaText, char const* enText) { return ja() ? jaText : enText; }
 
 std::string lowerStr(std::string s) {
@@ -255,7 +257,7 @@ public:
 class $modify(LTLevelInfoLayer, LevelInfoLayer) {
     bool init(GJGameLevel* level, bool challenge) {
         // 自動 LDM: 低画質モードがあるレベルは、最初から低画質モードを ON にする
-        if (level && level->m_lowDetailMode && Mod::get()->getSettingValue<bool>("auto-ldm")) {
+        if (level && level->m_lowDetailMode && jp::flag("auto-ldm")) {
             level->m_lowDetailModeToggled = true;
         }
         if (!LevelInfoLayer::init(level, challenge)) return false;
@@ -294,7 +296,7 @@ class $modify(LTLevelInfoLayer, LevelInfoLayer) {
         menu->addChild(layoutBtn);
 
         // 曲の自動ダウンロード
-        if (Mod::get()->getSettingValue<bool>("auto-song-download")) {
+        if (jp::flag("auto-song-download")) {
             Loader::get()->queueInMainThread([self = Ref(this)] {
                 auto w = self->m_songWidget;
                 if (w && w->m_downloadBtn && w->m_downloadBtn->isVisible() && w->m_downloadBtn->isEnabled()) {

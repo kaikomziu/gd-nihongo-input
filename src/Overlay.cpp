@@ -2,6 +2,8 @@
 //   FPS 表示 / 押しているキーの表示 / 「記録されません」表示
 //   ベストの位置の線 / 死んだ位置の表示 / すぐリスポーン / 死亡エフェクト削除
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayerObject.hpp>
@@ -14,8 +16,8 @@ bool jpReplayPlaying();
 
 namespace {
 
-bool setting(char const* key) { return Mod::get()->getSettingValue<bool>(key); }
-bool ja() { return Mod::get()->getSettingValue<bool>("translate"); }
+bool setting(char const* key) { return jp::flag(key); }
+bool ja() { return jp::flag("translate"); }
 
 constexpr int kRespawnTag = 0x10; // GD が死亡後のリセット予約に使うタグ
 
@@ -94,8 +96,15 @@ public:
         m_safe->setVisible(setting("noclip") || jpSpeedhackActive() || jpReplayPlaying());
     }
 
+    float m_refreshAcc = 0.f;
+
     void update(float dt) override {
-        this->refresh();
+        // 表示の ON/OFF の確認は 0.25 秒ごと（毎フレームはしない）
+        m_refreshAcc += dt;
+        if (m_refreshAcc >= 0.25f) {
+            m_refreshAcc = 0.f;
+            this->refresh();
+        }
         if (m_fps->isVisible()) {
             m_acc += dt;
             ++m_frames;

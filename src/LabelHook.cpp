@@ -11,10 +11,12 @@
 #include <Windows.h>
 
 #include <algorithm>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "codec.hpp"
 #include "Translate.hpp"
+#include "Cfg.hpp"
 
 using namespace geode::prelude;
 
@@ -24,6 +26,26 @@ namespace {
 int g_depth = 0;
 // 日本語を表示中のラベル（visit のたびに全部のバッチノードで型を調べないため）
 std::unordered_set<CCNode*> g_active;
+
+// 描いた文字の画像の使い回し（同じ文字・フォント・大きさなら作り直さない）
+std::unordered_map<std::string, Ref<CCTexture2D>> g_texCache;
+constexpr size_t kTexCacheMax = 400;
+
+CCTexture2D* cachedTexture(std::string const& key) {
+    auto it = g_texCache.find(key);
+    return it != g_texCache.end() ? it->second.data() : nullptr;
+}
+
+void storeTexture(std::string const& key, CCTexture2D* tex) {
+    if (g_texCache.size() >= kTexCacheMax) {
+        // いっぱいになったら、ほかで使われていないものを捨てる
+        for (auto it = g_texCache.begin(); it != g_texCache.end();) {
+            if (it->second->retainCount() <= 1) it = g_texCache.erase(it);
+            else ++it;
+        }
+    }
+    g_texCache[key] = tex;
+}
 
 struct FontStyle {
     float sizeRatio; // 行の高さに対する文字サイズ
@@ -275,10 +297,10 @@ class $modify(JPLabel, CCLabelBMFont) {
 
         auto style = styleFor(m_sFntFile);
         auto mod = Mod::get();
-        auto fontName = mod->getSettingValue<std::string>("font");
+        auto fontName = jp::text("font");
         if (fontName.empty()) fontName = "Meiryo";
-        float userScale = static_cast<float>(mod->getSettingValue<double>("font-scale"));
-        bool outline = mod->getSettingValue<bool>("outline") && style.outline;
+        float userScale = static_cast<float>(jp::num("font-scale"));
+        bool outline = jp::flag("outline") && style.outline;
 
         float csf = CC_CONTENT_SCALE_FACTOR();
         float lineH = m_pConfiguration->m_nCommonHeight / csf;
@@ -289,7 +311,11 @@ class $modify(JPLabel, CCLabelBMFont) {
 
         auto key = fmt::format("{}|{}|{}|{}|{}|{}|{}", utf8, fontName, px, outlinePx, wrapPx, style.bold, int(m_pAlignment));
         if (!f->sprite || f->key != key) {
-            auto tex = renderText(widen(utf8), widen(fontName), px, style.bold, m_pAlignment, wrapPx, outlinePx);
+            auto tex = cachedTexture(key);
+            if (!tex) {
+                tex = renderText(widen(utf8), widen(fontName), px, style.bold, m_pAlignment, wrapPx, outlinePx);
+                if (tex) storeTexture(key, tex);
+            }
             if (!tex) {
                 f->active = false;
                 return;

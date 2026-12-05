@@ -10,6 +10,7 @@
 
 #include "Menu.hpp"
 #include "Translate.hpp"
+#include "Cfg.hpp"
 
 using namespace geode::prelude;
 
@@ -136,7 +137,7 @@ class $modify(UpdMenuLayer, MenuLayer) {
     bool init() {
         if (!MenuLayer::init()) return false;
         static bool checked = false;
-        if (!checked && Mod::get()->getSettingValue<bool>("update-check")) {
+        if (!checked && jp::flag("update-check")) {
             checked = true;
             Loader::get()->queueInMainThread([] { jpCheckUpdate(false); });
         }

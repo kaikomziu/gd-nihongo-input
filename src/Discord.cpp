@@ -4,6 +4,8 @@
 // Discord の「アプリケーション ID」（Discord Developer Portal で作る）が必要。設定「discord-client-id」に入れる。
 // やりとりは別のスレッドで行い、ゲームが止まらないようにする。
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/MenuLayer.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
@@ -20,7 +22,7 @@ using namespace geode::prelude;
 
 namespace {
 
-bool ja() { return Mod::get()->getSettingValue<bool>("translate"); }
+bool ja() { return jp::flag("translate"); }
 
 std::string jsonEscape(std::string const& s) {
     std::string out;
@@ -145,8 +147,8 @@ int64_t g_startTime = 0;
 // 状態を Discord に送る（設定が OFF・ID が空なら消す）
 void setPresence(std::string const& details, std::string const& state, bool resetTimer) {
     auto mod = Mod::get();
-    auto id = mod->getSettingValue<std::string>("discord-client-id");
-    if (!mod->getSettingValue<bool>("discord-status") || id.empty()) {
+    auto id = jp::text("discord-client-id");
+    if (!jp::flag("discord-status") || id.empty()) {
         if (!id.empty()) ipc().set(id, "");
         return;
     }

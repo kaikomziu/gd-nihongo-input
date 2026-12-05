@@ -14,6 +14,7 @@
 #include <set>
 
 #include "Translate.hpp"
+#include "Cfg.hpp"
 
 using namespace geode::prelude;
 
@@ -167,7 +168,7 @@ geode::BitmapFont* fallbackFont() {
     if (tried) return font;
     tried = true;
 
-    auto faceName = Mod::get()->getSettingValue<std::string>("font");
+    auto faceName = jp::text("font");
     if (faceName.empty()) faceName = "Meiryo";
     auto dir = std::filesystem::path(Mod::get()->getSaveDir().native()) / "fonts";
     std::error_code ec;

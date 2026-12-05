@@ -13,6 +13,7 @@
 
 #include "codec.hpp"
 #include "Menu.hpp"
+#include "Cfg.hpp"
 
 using namespace geode::prelude;
 
@@ -375,7 +376,7 @@ void insertIntoNode(CCTextInputNode* node, jp::Text const& ins) {
 }
 
 void onCommit(jp::Text text) {
-    if (text.chars.empty() || !Mod::get()->getSettingValue<bool>("ime")) return;
+    if (text.chars.empty() || !jp::flag("ime")) return;
     if (!g_imeDelegate) return;
     if (auto node = nodeFor(g_imeDelegate)) {
         insertIntoNode(node, text);
@@ -442,7 +443,7 @@ $on_mod(Loaded) {
 void jpApplyImeSetting() {
     if (!g_imeDelegate) return;
     auto node = nodeFor(g_imeDelegate);
-    bool enable = Mod::get()->getSettingValue<bool>("ime") && (node ? acceptsJapanese(node) : true);
+    bool enable = jp::flag("ime") && (node ? acceptsJapanese(node) : true);
     setIme(enable);
 }
 
@@ -462,7 +463,7 @@ class $modify(JPIMEDispatcher, CCIMEDispatcher) {
         if (ok) {
             g_imeDelegate = delegate;
             auto node = nodeFor(delegate);
-            bool enable = Mod::get()->getSettingValue<bool>("ime") && (node ? acceptsJapanese(node) : true);
+            bool enable = jp::flag("ime") && (node ? acceptsJapanese(node) : true);
             updateCompositionPos(node);
             setIme(enable);
         }

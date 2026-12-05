@@ -4,6 +4,8 @@
 //   保存はこの MOD のセーブデータ（"stats"）に、1 行 1 レベルのテキストで入れる。
 // スクショ: クリアした瞬間の画面を、MOD のセーブフォルダの screenshots に PNG で保存する。
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/ui/Notification.hpp>
 
@@ -16,7 +18,7 @@ using namespace geode::prelude;
 
 namespace {
 
-bool ja() { return Mod::get()->getSettingValue<bool>("translate"); }
+bool ja() { return jp::flag("translate"); }
 
 std::string todayStr() {
     std::time_t t = std::time(nullptr);
@@ -156,13 +158,22 @@ public:
         return true;
     }
 
+    bool m_paused = false;
+    float m_checkAcc = 1.f;
+
     void update(float dt) override {
-        auto scene = CCDirector::sharedDirector()->getRunningScene();
-        if (!scene) return;
-        for (auto child : CCArrayExt<CCNode*>(scene->getChildren())) {
-            if (typeinfo_cast<PauseLayer*>(child)) return; // ポーズ中
+        // ポーズ中かどうかの確認は 0.25 秒ごと（毎フレーム画面の部品を調べない）
+        m_checkAcc += dt;
+        if (m_checkAcc >= 0.25f) {
+            m_checkAcc = 0.f;
+            m_paused = false;
+            if (auto scene = CCDirector::sharedDirector()->getRunningScene()) {
+                for (auto child : CCArrayExt<CCNode*>(scene->getChildren())) {
+                    if (typeinfo_cast<PauseLayer*>(child)) m_paused = true;
+                }
+            }
         }
-        if (dt <= 0.f || dt > 1.f) return;
+        if (m_paused || dt <= 0.f || dt > 1.f) return;
         auto& s = stats();
         s.levels[key].seconds += dt;
         s.daySeconds += dt;
@@ -198,7 +209,7 @@ class $modify(STPlayLayer, PlayLayer) {
     void levelComplete() {
         PlayLayer::levelComplete();
         saveStats();
-        if (Mod::get()->getSettingValue<bool>("auto-screenshot") && m_level) {
+        if (jp::flag("auto-screenshot") && m_level) {
             // クリアの文字が出るころに撮る
             std::string name = m_level->m_levelName;
             this->runAction(CCSequence::create(

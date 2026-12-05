@@ -5,6 +5,8 @@
 //
 // Noclip は死なないようにする機能。使った挑戦は、クリアしても記録に残さない（練習クリア扱い）。
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/PlayLayer.hpp>
 
 #include <algorithm>
@@ -97,7 +99,7 @@ class $modify(PTPlayLayer, PlayLayer) {
 
     void createObjectsFromSetupFinished() {
         PlayLayer::createObjectsFromSetupFinished();
-        if (!Mod::get()->getSettingValue<bool>("smart-startpos")) return;
+        if (!jp::flag("smart-startpos")) return;
 
         auto f = m_fields.self();
         for (auto* list : {&f->modes, &f->speeds, &f->sizes, &f->duals, &f->mirrors, &f->gravity}) {
@@ -151,7 +153,7 @@ class $modify(PTPlayLayer, PlayLayer) {
     // ---------- Noclip（壁抜け） ----------
     void destroyPlayer(PlayerObject* player, GameObject* obj) {
         // GD の不正検出用のトゲだけは本来どおりにする
-        if (Mod::get()->getSettingValue<bool>("noclip") && obj != m_anticheatSpike) {
+        if (jp::flag("noclip") && obj != m_anticheatSpike) {
             m_fields->noclipUsed = true;
             return;
         }
@@ -167,7 +169,7 @@ class $modify(PTPlayLayer, PlayLayer) {
             return;
         }
         bool promote = m_isPracticeMode && !m_isTestMode && m_fields->clean
-            && Mod::get()->getSettingValue<bool>("practice-complete");
+            && jp::flag("practice-complete");
         if (promote) {
             // 0% からチェックポイントを使わずに一回でクリアした → 通常のクリアとして扱う
             m_isPracticeMode = false;

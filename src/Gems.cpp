@@ -4,6 +4,8 @@
 // ダウンロード数が少ない（100〜5,000）のに、いいね率（いいね ÷ DL）が高いレベルを探す。
 // 上位の中からランダムに 1 つを「今日の 1 レベル」として出す（その日のうちは同じレベル。引き直しもできる）。
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/ui/NineSlice.hpp>
 #include <Geode/ui/Notification.hpp>
 
@@ -15,7 +17,7 @@ using namespace geode::prelude;
 
 namespace {
 
-bool ja() { return Mod::get()->getSettingValue<bool>("translate"); }
+bool ja() { return jp::flag("translate"); }
 char const* tr(char const* jaText, char const* enText) { return ja() ? jaText : enText; }
 
 constexpr int kMinDl = 100;

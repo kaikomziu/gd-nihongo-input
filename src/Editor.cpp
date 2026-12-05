@@ -1,6 +1,8 @@
 // エディターの便利機能
 //   ズーム上限解除 / オブジェクト制限解除 / コピペ拡張（PC のクリップボード経由）/ エディター内メモ
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/EditorPauseLayer.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <Geode/ui/TextInput.hpp>
@@ -12,8 +14,8 @@ using namespace geode::prelude;
 
 namespace {
 
-bool setting(char const* key) { return Mod::get()->getSettingValue<bool>(key); }
-bool ja() { return Mod::get()->getSettingValue<bool>("translate"); }
+bool setting(char const* key) { return jp::flag(key); }
+bool ja() { return jp::flag("translate"); }
 char const* tr(char const* jaText, char const* enText) { return ja() ? jaText : enText; }
 
 // ---------- GD の中身の書き換え（GD 2.2091 Windows 版のアドレス） ----------

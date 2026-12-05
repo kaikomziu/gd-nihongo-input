@@ -24,6 +24,7 @@
 
 #include "Menu.hpp"
 #include "Translate.hpp"
+#include "Cfg.hpp"
 
 using namespace geode::prelude;
 
@@ -157,7 +158,7 @@ MenuKey const kMenuKeys[] = {
 };
 
 std::string menuKeyName() {
-    auto name = Mod::get()->getSettingValue<std::string>("menu-key");
+    auto name = jp::text("menu-key");
     for (auto const& k : kMenuKeys) if (name == k.name) return name;
     return "F2";
 }
@@ -466,7 +467,7 @@ protected:
             auto on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
             auto toggler = CCMenuItemToggler::create(off, on, this, menu_selector(KaruwakaMenu::onCheck));
             toggler->setScale(child ? 0.42f : 0.5f);
-            toggler->toggle(Mod::get()->getSettingValue<bool>(s));
+            toggler->toggle(jp::flag(s));
             toggler->setUserObject(CCString::create(s));
             toggler->setPosition({x + 16.f, y + h / 2});
             menu->addChild(toggler); // 先に置いたものが優先されるので、チェックと★をカードより先に置く
@@ -517,7 +518,7 @@ protected:
         char const* lastSec = nullptr;
         for (auto const& d : kToggles) {
             if (d.tab != tab) continue;
-            if (d.parent && !Mod::get()->getSettingValue<bool>(d.parent)) continue;
+            if (d.parent && !jp::flag(d.parent)) continue;
             if (!lastSec || std::string_view(lastSec) != d.secJa) {
                 this->section(ja() ? d.secJa : d.secEn);
                 lastSec = d.secJa;
@@ -656,16 +657,16 @@ protected:
         auto mod = Mod::get();
         this->listFromTable(Tab::Display);
         this->stepper(tr("文字の大きさ", "Text size"), tr("いつもの文字に対する大きさ", "Size compared to normal text"),
-            fmt::format("{:.2f}", mod->getSettingValue<double>("font-scale")), 0);
+            fmt::format("{:.2f}", jp::num("font-scale")), 0);
         this->stepper(tr("ホーム画面の背景", "Menu background"), tr("次にホーム画面を開いたときに変わる", "Applies next time the home screen opens"),
             [&] {
-                int bg = int(mod->getSettingValue<int64_t>("menu-bg"));
+                int bg = int(jp::integer("menu-bg"));
                 if (bg == 0) return std::string(tr("標準", "Default"));
                 if (bg < 0) return std::string(tr("ランダム", "Random"));
                 return fmt::format("#{}", bg);
             }(), 6);
         this->stepper(tr("フォント", "Font"), tr("日本語を描く Windows のフォント", "Windows font used for Japanese"),
-            mod->getSettingValue<std::string>("font"), 1);
+            jp::text("font"), 1);
     }
 
     void listPlay() {
@@ -673,12 +674,12 @@ protected:
         this->section(tr("クリック音", "Click sound"));
         this->stepper(tr("クリック音", "Click sound"), tr("ジャンプを押したときに鳴らす音", "Sound when you press jump"), jpClickSoundName(), 4);
         this->stepper(tr("クリック音の大きさ", "Click volume"), tr("0.00〜1.00", "0.00 - 1.00"),
-            fmt::format("{:.2f}", Mod::get()->getSettingValue<double>("click-volume")), 5);
+            fmt::format("{:.2f}", jp::num("click-volume")), 5);
         this->text(tr("「カスタム」は、下のフォルダに click.ogg / click.wav / click.mp3 を置くと鳴ります",
                       "\"Custom\" plays click.ogg / .wav / .mp3 from the folder below"), 0.45f, kSubText);
         this->buttonRow({{tr("カスタム音のフォルダを開く", "Open custom sound folder"), menu_selector(KaruwakaMenu::onClickFolder)}});
         this->stepper(tr("スピード", "Speed"), tr("スピードハックの速さ（1.00 がふつう）", "Speedhack speed (1.00 = normal)"),
-            fmt::format("x{:.2f}", Mod::get()->getSettingValue<double>("speed")), 3);
+            fmt::format("x{:.2f}", jp::num("speed")), 3);
         this->section(tr("エディターのメモ", "Editor notes"));
         this->text(tr("レベルごとにメモを残せます。エディターで Ctrl+Shift+M か、\nエディターのポーズ画面の「メモ」から開けます。",
                       "Keep notes per level. Open with Ctrl+Shift+M in the editor\nor the Notes button in the editor pause menu."), 0.45f, kSubText);
@@ -755,10 +756,10 @@ protected:
         auto mod = Mod::get();
         std::string json = "{\"karuwaka-super-mod\":1";
         for (auto const& d : kToggles) {
-            json += fmt::format(",\"{}\":{}", d.key, mod->getSettingValue<bool>(d.key) ? "true" : "false");
+            json += fmt::format(",\"{}\":{}", d.key, jp::flag(d.key) ? "true" : "false");
         }
-        json += fmt::format(",\"font\":\"{}\"", mod->getSettingValue<std::string>("font"));
-        json += fmt::format(",\"font-scale\":{:.2f}", mod->getSettingValue<double>("font-scale"));
+        json += fmt::format(",\"font\":\"{}\"", jp::text("font"));
+        json += fmt::format(",\"font-scale\":{:.2f}", jp::num("font-scale"));
         json += fmt::format(",\"menu-key\":\"{}\"", menuKeyName());
         json += "}";
         if (utils::clipboard::write(json)) {
@@ -1100,7 +1101,7 @@ protected:
             // クリック音（0〜9）とホーム画面の背景（-1〜59）は順に回す
             char const* key = tag / 2 == 4 ? "click-sound" : "menu-bg";
             int lo = tag / 2 == 4 ? 0 : -1, hi = tag / 2 == 4 ? jpClickSoundCount() - 1 : 59;
-            int v = int(mod->getSettingValue<int64_t>(key)) + dir;
+            int v = int(jp::integer(key)) + dir;
             if (v > hi) v = lo;
             if (v < lo) v = hi;
             mod->setSettingValue<int64_t>(key, v);
@@ -1108,13 +1109,13 @@ protected:
             return;
         }
         if (tag / 2 == 5) {
-            double v = std::clamp(std::round((mod->getSettingValue<double>("click-volume") + dir * 0.1) * 100.0) / 100.0, 0.0, 1.0);
+            double v = std::clamp(std::round((jp::num("click-volume") + dir * 0.1) * 100.0) / 100.0, 0.0, 1.0);
             mod->setSettingValue<double>("click-volume", v);
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }
         if (tag / 2 == 3) {
-            double v = mod->getSettingValue<double>("speed") + dir * (mod->getSettingValue<double>("speed") < 1.0 || (dir < 0 && mod->getSettingValue<double>("speed") <= 1.0) ? 0.05 : 0.1);
+            double v = jp::num("speed") + dir * (jp::num("speed") < 1.0 || (dir < 0 && jp::num("speed") <= 1.0) ? 0.05 : 0.1);
             v = std::clamp(std::round(v * 100.0) / 100.0, 0.1, 3.0);
             mod->setSettingValue<double>("speed", v);
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
@@ -1130,12 +1131,12 @@ protected:
             return;
         }
         if (tag / 2 == 0) {
-            double v = mod->getSettingValue<double>("font-scale") + dir * 0.05;
+            double v = jp::num("font-scale") + dir * 0.05;
             v = std::clamp(v, 0.5, 2.0);
             mod->setSettingValue<double>("font-scale", std::round(v * 100.0) / 100.0);
         }
         else {
-            auto cur = mod->getSettingValue<std::string>("font");
+            auto cur = jp::text("font");
             int i = 0;
             for (int k = 0; k < int(kFonts.size()); ++k) if (cur == kFonts[k]) i = k;
             i = (i + dir + int(kFonts.size())) % int(kFonts.size());

@@ -5,6 +5,8 @@
 // チェックポイント: 練習モードでチェックポイントから再開したとき、
 //   ボタンを押していないのに「押しっぱなし」の状態で始まる（シップが上に行き続けて詰む）のを防ぐ。
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/utils/Keyboard.hpp>
 
@@ -18,8 +20,8 @@ bool jpIsJumpHeld(bool player1);
 
 namespace {
 
-bool setting(char const* key) { return Mod::get()->getSettingValue<bool>(key); }
-bool ja() { return Mod::get()->getSettingValue<bool>("translate"); }
+bool setting(char const* key) { return jp::flag(key); }
+bool ja() { return jp::flag("translate"); }
 
 constexpr int kLabelTag = 0x4B5350; // 「開始位置 2 / 5」の表示
 

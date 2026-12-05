@@ -5,6 +5,8 @@
 // メニュー背景: ホーム画面の背景の絵を、GD の背景 1〜59 番かランダムに変える。
 // プレビュー: ダウンロード済みのレベルの全体の形を、点で描いた簡易図で見る（トゲは赤、ポータルは色つき）。
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/MenuGameLayer.hpp>
 #include <Geode/ui/Notification.hpp>
@@ -17,7 +19,7 @@ using namespace geode::prelude;
 
 namespace {
 
-bool ja() { return Mod::get()->getSettingValue<bool>("translate"); }
+bool ja() { return jp::flag("translate"); }
 char const* tr(char const* jaText, char const* enText) { return ja() ? jaText : enText; }
 
 // ---------- クリック音 ----------
@@ -35,7 +37,7 @@ std::filesystem::path clickDir() {
 }
 
 std::string clickSoundPath() {
-    int i = int(Mod::get()->getSettingValue<int64_t>("click-sound"));
+    int i = int(jp::integer("click-sound"));
     if (i <= 0 || i >= int(std::size(kClickSounds))) return "";
     if (i == 1) {
         for (char const* name : {"click.ogg", "click.wav", "click.mp3"}) {
@@ -49,7 +51,7 @@ std::string clickSoundPath() {
 
 // ---------- メニュー背景 ----------
 void applyMenuBackground(MenuGameLayer* layer) {
-    int bg = int(Mod::get()->getSettingValue<int64_t>("menu-bg"));
+    int bg = int(jp::integer("menu-bg"));
     if (bg == 0 || !layer || !layer->m_backgroundSprite) return;
     static std::mt19937 rng{std::random_device{}()};
     if (bg < 0) bg = std::uniform_int_distribution<int>(1, 59)(rng);
@@ -213,7 +215,7 @@ void jpOpenClickFolder() {
 
 // クリック音の候補の名前（メニューの表示用）
 std::string jpClickSoundName() {
-    int i = int(Mod::get()->getSettingValue<int64_t>("click-sound"));
+    int i = int(jp::integer("click-sound"));
     if (i <= 0 || i >= int(std::size(kClickSounds))) return ja() ? "なし" : "Off";
     if (i == 1) return ja() ? "カスタム" : "Custom";
     std::string n = kClickSounds[i];
@@ -228,7 +230,7 @@ class $modify(CSBaseLayer, GJBaseGameLayer) {
         if (!down || button != 1 || !PlayLayer::get()) return;
         auto path = clickSoundPath();
         if (path.empty()) return;
-        float vol = float(Mod::get()->getSettingValue<double>("click-volume"));
+        float vol = float(jp::num("click-volume"));
         FMODAudioEngine::sharedEngine()->playEffect(path, 1.f, 0.f, vol);
     }
 };

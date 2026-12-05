@@ -5,6 +5,8 @@
 // トレイル表示: プレイヤーの軌跡を常に出す。
 // アイコンハック: まだ手に入れていないアイコン・色も選べるようにする（自分の画面での見た目だけ）。
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/CCScheduler.hpp>
 #include <Geode/modify/GameManager.hpp>
 #include <Geode/modify/PlayLayer.hpp>
@@ -16,11 +18,11 @@ using namespace geode::prelude;
 
 namespace {
 
-bool setting(char const* key) { return Mod::get()->getSettingValue<bool>(key); }
+bool setting(char const* key) { return jp::flag(key); }
 
 float speedValue() {
     if (!setting("speedhack")) return 1.f;
-    return float(std::clamp(Mod::get()->getSettingValue<double>("speed"), 0.1, 3.0));
+    return float(std::clamp(jp::num("speed"), 0.1, 3.0));
 }
 
 float g_appliedPitch = 1.f;

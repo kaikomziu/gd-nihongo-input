@@ -4,6 +4,8 @@
 // 本来は Music Unlocker を持っていて、オプションの「Practice Music Sync」が ON のときだけ true になる。
 // この設定が ON なら、その結果を true に上書きする。
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/PlayLayer.hpp>
 
 using namespace geode::prelude;
@@ -11,7 +13,7 @@ using namespace geode::prelude;
 class $modify(PMPlayLayer, PlayLayer) {
     void toggleMusicInPractice() {
         PlayLayer::toggleMusicInPractice();
-        if (Mod::get()->getSettingValue<bool>("practice-music")) {
+        if (jp::flag("practice-music")) {
             m_practiceMusicSync = true;
         }
     }

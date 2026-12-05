@@ -10,6 +10,7 @@
 
 #include "Translate.hpp"
 #include "codec.hpp"
+#include "Cfg.hpp"
 
 using namespace geode::prelude;
 
@@ -784,7 +785,7 @@ std::vector<char32_t> dictChars() {
 }
 
 bool translateEnabled() {
-    return Mod::get()->getSettingValue<bool>("translate");
+    return jp::flag("translate");
 }
 
 
@@ -932,12 +933,11 @@ void noteUntranslated(std::string_view en, bool batched) {
     if (!seen.insert(line).second || written >= 5000) return;
     ++written;
 
-    static auto path = std::filesystem::path(Mod::get()->getSaveDir().native()) / "untranslated.txt";
-    static bool first = true;
-    // 起動ごとに作り直す
-    std::ofstream out(path, first ? std::ios::binary | std::ios::trunc : std::ios::binary | std::ios::app);
-    first = false;
+    // ファイルは一度だけ開いて書き足す（毎回開くと重いので）。起動ごとに作り直す
+    static std::ofstream out(std::filesystem::path(Mod::get()->getSaveDir().native()) / "untranslated.txt",
+        std::ios::binary | std::ios::trunc);
     out << line << "\n";
+    if (written % 20 == 0) out.flush();
 }
 
 } // namespace jp

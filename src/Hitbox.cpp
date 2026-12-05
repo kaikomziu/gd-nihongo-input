@@ -8,6 +8,8 @@
 // ノーマルモードでは描画ノードを隠したり消したりすることがある。
 // そこで updateVisibility の一番外側（ほかの MOD の処理がすべて終わったあと）で、表示し直して描き直す。
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/PlayLayer.hpp>
 
 using namespace geode::prelude;
@@ -16,8 +18,8 @@ namespace {
 
 bool wantHitboxes(PlayLayer* pl) {
     auto mod = Mod::get();
-    if (!mod->getSettingValue<bool>("show-hitboxes")) return false;
-    if (mod->getSettingValue<bool>("hitboxes-practice-only") && !pl->m_isPracticeMode) return false;
+    if (!jp::flag("show-hitboxes")) return false;
+    if (jp::flag("hitboxes-practice-only") && !pl->m_isPracticeMode) return false;
     return true;
 }
 

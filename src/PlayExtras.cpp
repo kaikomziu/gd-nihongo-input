@@ -1,5 +1,7 @@
 // 細かいパーセント表示と、エディターのスライダー制限なし
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/modify/SliderTouchLogic.hpp>
 
@@ -10,7 +12,7 @@ class $modify(APPlayLayer, PlayLayer) {
     void updateProgressbar() {
         PlayLayer::updateProgressbar();
         if (!m_percentageLabel || m_isPlatformer) return;
-        if (!Mod::get()->getSettingValue<bool>("accurate-percent")) return;
+        if (!jp::flag("accurate-percent")) return;
         float pct = std::clamp(this->getCurrentPercent(), 0.f, 100.f);
         m_percentageLabel->setString(fmt::format("{:.2f}%", pct).c_str());
     }
@@ -21,7 +23,7 @@ class $modify(APPlayLayer, PlayLayer) {
 // （SliderTouchLogic::ccTouchMoved）。エディターの中では、押し込めずにそのまま動かす。
 class $modify(NLSliderTouchLogic, SliderTouchLogic) {
     void ccTouchMoved(CCTouch* touch, CCEvent* event) {
-        if (!m_thumb || !LevelEditorLayer::get() || !Mod::get()->getSettingValue<bool>("no-slider-limit")) {
+        if (!m_thumb || !LevelEditorLayer::get() || !jp::flag("no-slider-limit")) {
             return SliderTouchLogic::ccTouchMoved(touch, event);
         }
 

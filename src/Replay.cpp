@@ -6,6 +6,8 @@
 //   再生中は自分の入力は無視し、記録にも残らない（練習クリア扱い）。
 // 書き出し: replays フォルダの .kpr を友だちに送り、相手の replays に置けば再生できる。
 #include <Geode/Geode.hpp>
+
+#include "Cfg.hpp"
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/ui/Notification.hpp>
@@ -20,7 +22,7 @@ using namespace geode::prelude;
 
 namespace {
 
-bool ja() { return Mod::get()->getSettingValue<bool>("translate"); }
+bool ja() { return jp::flag("translate"); }
 char const* tr(char const* jaText, char const* enText) { return ja() ? jaText : enText; }
 
 struct Input {
@@ -261,7 +263,7 @@ class $modify(RPPlayLayer, PlayLayer) {
 
     void levelComplete() {
         bool save = g_recordValid && !g_playing && !m_isPracticeMode && !m_isTestMode && !g_recording.empty()
-            && Mod::get()->getSettingValue<bool>("save-replays");
+            && jp::flag("save-replays");
         auto inputs = g_recording;
         PlayLayer::levelComplete();
         // Noclip などで練習クリア扱いになったものは保存しない

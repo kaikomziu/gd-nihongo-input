@@ -147,6 +147,8 @@ ToggleDef const kToggles[] = {
      "エディターに 80,000 個より多く置ける", "Place more than 80,000 objects"},
     {"editor-object-count", Tab::Editor, "編集", "Editing", "オブジェクトの数を表示", "Object count",
      "画面の上に、選んだ数・全部の数・選んだもののグループに入っている数を出す", "Show selected / total / same-group object counts at the top"},
+    {"editor-autobackup", Tab::Editor, "保存", "Saving", "自動バックアップ", "Auto backup",
+     "決めた分数ごとにレベルを保存。エディターのポーズ画面の「バックアップ」から戻せる", "Back up every few minutes; restore from Backups in the editor pause menu"},
     {"editor-clipboard", Tab::Editor, "編集", "Editing", "コピペ拡張", "Clipboard copy/paste",
      "Ctrl+Shift+C / V で PC のクリップボード経由でコピペ", "Ctrl+Shift+C / V through the PC clipboard"},
 
@@ -821,6 +823,10 @@ protected:
 
     void listEditor() {
         this->listFromTable(Tab::Editor);
+        if (jp::rawFlag("editor-autobackup")) {
+            this->stepper(tr("バックアップの間隔", "Backup interval"), tr("何分ごとに保存するか（1 レベル 10 個まで残す）", "Minutes between backups (keeps 10 per level)"),
+                ja() ? fmt::format("{} 分", jp::integer("editor-backup-minutes")) : fmt::format("{} min", jp::integer("editor-backup-minutes")), 17);
+        }
         this->section(tr("エディターのメモ", "Editor notes"));
         this->text(tr("レベルごとにメモを残せます。エディターで Ctrl+Shift+M か、\nエディターのポーズ画面の「メモ」から開けます。",
                       "Keep notes per level. Open with Ctrl+Shift+M in the editor\nor the Notes button in the editor pause menu."), 0.45f, kSubText);
@@ -1391,6 +1397,9 @@ protected:
                 Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             }
         }
+        else if (setting == "editor-autobackup") {
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+        }
         else if (setting == "defer-other-mods") {
             jpApplyEditorPatches();
             jpApplyHitboxes();
@@ -1435,6 +1444,12 @@ protected:
             if (v > hi) v = lo;
             if (v < lo) v = hi;
             mod->setSettingValue<int64_t>(key, v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 == 17) {
+            int64_t v = std::clamp<int64_t>(jp::integer("editor-backup-minutes") + dir, 1, 60);
+            mod->setSettingValue<int64_t>("editor-backup-minutes", v);
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }

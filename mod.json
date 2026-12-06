@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.40.0",
+	"version": "v0.41.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -270,6 +270,20 @@
 			"name": "Object count",
 			"description": "Show the number of selected objects, all objects and objects in the selected group in the editor.",
 			"default": false
+		},
+		"editor-autobackup": {
+			"type": "bool",
+			"name": "Auto backup",
+			"description": "Back up the level in the editor every few minutes. Restore from Backups in the editor pause menu.",
+			"default": false
+		},
+		"editor-backup-minutes": {
+			"type": "int",
+			"name": "Backup interval (minutes)",
+			"description": "How often to back up the level in the editor.",
+			"default": 5,
+			"min": 1,
+			"max": 60
 		},
 		"editor-clipboard": {
 			"type": "bool",

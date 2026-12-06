@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.57.0",
+	"version": "v0.58.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -111,6 +111,7 @@
 		},
 		"plat-speed": {"type": "bool", "name": "Platformer speed meter", "description": "Show horizontal and vertical speed in blocks per second (bottom right).", "default": false},
 		"plat-jump": {"type": "bool", "name": "Platformer jump record", "description": "Show the height and air time of your last jump (bottom right).", "default": false},
+		"plat-coins": {"type": "bool", "name": "Coin direction arrows", "description": "In platformer levels, show arrows at the screen edge pointing to coins you haven't collected.", "default": false},
 		"show-keys": {
 			"type": "bool",
 			"name": "Show inputs",

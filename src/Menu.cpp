@@ -112,6 +112,8 @@ ToggleDef const kToggles[] = {
      "右下に横と縦の速さ（ブロック/秒）を出す", "Show horizontal / vertical speed (blocks/s) at the bottom right"},
     {"plat-jump", Tab::Play, "プラットフォーマー", "Platformer", "ジャンプの記録", "Jump record",
      "右下に直前のジャンプの高さと空中にいた時間を出す", "Show the last jump's height and air time at the bottom right"},
+    {"plat-coins", Tab::Play, "プラットフォーマー", "Platformer", "取っていないコインの方向", "Coin arrows",
+     "画面の外のまだ取っていないコインを、端に矢印と距離で出す", "Arrows at the screen edge to coins you haven't collected"},
     {"show-keys", Tab::Play, "表示", "Display", "押しているキーを表示", "Show inputs",
      "ジャンプ（プラットフォーマーは ←・→ も）を押すと光る。2P は 2 段", "Lights up jump (and left / right in platformer). 2 rows in 2P"},
     {"keys-cps", Tab::Play, "表示", "Display", "CPS とクリック数", "Clicks per second",

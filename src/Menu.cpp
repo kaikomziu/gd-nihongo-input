@@ -151,6 +151,8 @@ ToggleDef const kToggles[] = {
      "練習モードで地面にいるとき、決めた秒数ごとにチェックポイントを置く", "Place a checkpoint every few seconds on the ground in practice"},
     {"timing-judge", Tab::Practice, "リプレイ", "Replays", "早い・遅いの判定", "Early / late judge",
      "自分のクリアのリプレイを手本に、ジャンプが何 ms 早い・遅いかを出す", "Shows how many ms early/late your jumps are vs. your clear replay"},
+    {"replay-viewer", Tab::Practice, "リプレイ", "Replays", "リプレイの再生バー", "Replay controls",
+     "再生中に下へ再生バーと、一時停止・5 秒送り・速さのボタンを出す", "Seek bar plus pause / skip 5s / speed buttons while watching"},
     {"save-replays", Tab::Practice, "リプレイ", "Replays", "クリアのリプレイを保存", "Save clear replays",
      "0% から通常クリアしたら入力を保存。レベル画面の「リプレイ」で再生", "Save your inputs on a clear; play from the level page"},
     {"replay-mic", Tab::Practice, "リプレイ", "Replays", "マイクの音も入れる", "Record microphone too",

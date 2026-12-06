@@ -300,6 +300,9 @@ std::vector<unsigned> jpReferencePresses(GJGameLevel* level) {
     return out;
 }
 
+// 再生中のリプレイの最後の入力のステップ（再生バーの長さに使う）
+unsigned jpReplayLastTick() { return g_playback.empty() ? 0 : g_playback.back().tick; }
+
 // リプレイを再生中か（記録しない判定・表示で使う）
 bool jpReplayPlaying() { return g_playing; }
 

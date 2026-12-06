@@ -44,11 +44,12 @@ bool jpSpeedhackActive() {
 }
 
 float jpExportSpeed(); // VideoExport.cpp: mp4 の書き出し中の倍速
+float jpReplayViewSpeed(); // ReplayViewer.cpp: リプレイを見ているときの速さ（一時停止は 0、位置を飛ばすときは速く）
 
 class $modify(EXScheduler, CCScheduler) {
     void update(float dt) {
-        float speed = speedValue() * jpExportSpeed();
-        applyPitch(speed);
+        float speed = speedValue() * jpExportSpeed() * jpReplayViewSpeed();
+        applyPitch(speed > 0.f ? speed : 1.f); // 一時停止（0）のときは音のほうを止めるので、高さは変えない
         CCScheduler::update(dt * speed);
     }
 };

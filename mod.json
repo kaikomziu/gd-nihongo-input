@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.60.0",
+	"version": "v0.61.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -127,6 +127,7 @@
 			"description": "Compare your jumps with your newest clear replay and show EARLY / LATE in ms.",
 			"default": false
 		},
+		"replay-viewer": {"type": "bool", "name": "Replay controls", "description": "Show a seek bar and play/pause/speed buttons while watching a replay.", "default": true},
 		"replay-mic": {
 			"type": "bool",
 			"name": "Record microphone in replays",

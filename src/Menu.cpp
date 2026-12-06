@@ -840,6 +840,110 @@ protected:
             }(), 6);
         this->stepper(tr("フォント", "Font"), tr("日本語を描く Windows のフォント", "Windows font used for Japanese"),
             jp::text("font"), 1);
+        this->listHome();
+    }
+
+    // ---------- ホーム画面のボタン ----------
+    std::vector<JpHomeButton> m_homeButtons;
+
+    static std::string homeButtonName(std::string const& id) {
+        struct N { char const* id; char const* ja; char const* en; };
+        static N const names[] = {
+            {"play-button", "プレイ", "Play"}, {"icon-kit-button", "アイコン", "Icon kit"}, {"editor-button", "エディター", "Editor"},
+            {"achievements-button", "実績", "Achievements"}, {"settings-button", "設定", "Settings"}, {"stats-button", "統計", "Stats"},
+            {"newgrounds-button", "Newgrounds", "Newgrounds"}, {"daily-chest-button", "宝箱", "Chests"}, {"profile-button", "プロフィール", "Profile"},
+            {"robtop-logo-button", "RobTop ロゴ", "RobTop logo"}, {"facebook-button", "Facebook", "Facebook"}, {"twitter-button", "X (Twitter)", "X (Twitter)"},
+            {"youtube-button", "YouTube", "YouTube"}, {"twitch-button", "Twitch", "Twitch"}, {"discord-button", "Discord", "Discord"},
+            {"more-games-button", "その他のゲーム", "More games"}, {"close-button", "終了", "Quit"},
+            {"geode.loader/geode-button", "Geode", "Geode"}, {"karuwaka.nihongo-input/karuwaka-menu-button", "karuwaka menu", "karuwaka menu"},
+        };
+        for (auto const& n : names) if (id == n.id) return ja() ? n.ja : n.en;
+        // ほかの MOD のボタン: 「ボタン名 (MOD の ID)」
+        auto slash = id.find('/');
+        if (slash != std::string::npos) return fmt::format("{} ({})", id.substr(slash + 1), id.substr(0, slash));
+        return id;
+    }
+
+    static char const* homeMenuName(std::string const& menu) {
+        if (menu == "main-menu") return tr("中央", "Center");
+        if (menu == "bottom-menu") return tr("下", "Bottom");
+        if (menu == "right-side-menu") return tr("右", "Right");
+        if (menu == "profile-menu") return tr("プロフィール", "Profile");
+        if (menu == "social-media-menu") return "SNS";
+        if (menu == "more-games-menu") return tr("その他", "More");
+        if (menu == "close-menu") return tr("終了", "Quit");
+        return "";
+    }
+
+    void listHome() {
+        this->section(tr("ホーム画面のボタン", "Home screen buttons"));
+        m_homeButtons = jpHomeButtons();
+        if (m_homeButtons.empty()) {
+            this->text(tr("ホーム画面を一度開くと、ここにボタンが並びます", "Open the home screen once to list its buttons here"), 0.48f, kSubText);
+            return;
+        }
+        this->text(tr("チェックを外すと隠れます。◀ ▶ で同じ場所の中の順番を変えます（すぐ反映）",
+                      "Uncheck to hide. Use ◀ ▶ to reorder within the same area (applies right away)"), 0.45f, kSubText);
+        std::string lastMenu;
+        for (int i = 0; i < int(m_homeButtons.size()); ++i) {
+            auto const& b = m_homeButtons[i];
+            if (b.menu != lastMenu) {
+                lastMenu = b.menu;
+                this->text(homeMenuName(b.menu), 0.45f, kAccent);
+            }
+            float h = 26.f;
+            std::string name = homeButtonName(b.id);
+            bool shown = !b.hidden;
+            m_items.push_back({h + 3.f, [this, i, name, shown, h](CCNode* parent, CCMenu* menu, float top, float w) {
+                float y = top - 2.f - h;
+                auto plate = panel(w, h, shown ? 85 : 50);
+                plate->setPosition({0.f, y});
+                parent->addChild(plate, 0);
+                auto off = CCSprite::createWithSpriteFrameName("GJ_checkOff_001.png");
+                auto on = CCSprite::createWithSpriteFrameName("GJ_checkOn_001.png");
+                auto tog = CCMenuItemToggler::create(off, on, this, menu_selector(KaruwakaMenu::onHomeShow));
+                tog->setScale(0.42f);
+                tog->toggle(shown);
+                tog->setTag(i);
+                tog->setPosition({16.f, y + h / 2});
+                menu->addChild(tog);
+                auto label = makeLabel(name.c_str(), "bigFont.fnt", 0.32f, w - 110.f, shown ? ccColor3B{235, 235, 240} : ccColor3B{130, 130, 140});
+                label->setPosition({32.f, y + h / 2});
+                parent->addChild(label, 1);
+                for (int d : {-1, 1}) {
+                    auto spr = CCSprite::createWithSpriteFrameName("navArrowBtn_001.png");
+                    spr->setScale(0.32f);
+                    if (d < 0) spr->setFlipX(true);
+                    auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(KaruwakaMenu::onHomeMove));
+                    btn->setTag(i * 2 + (d > 0 ? 1 : 0));
+                    btn->setPosition({w - (d < 0 ? 46.f : 18.f), y + h / 2});
+                    menu->addChild(btn);
+                }
+            }});
+        }
+        this->buttonRow({{tr("ホーム画面のボタンを元に戻す", "Reset home screen buttons"), menu_selector(KaruwakaMenu::onHomeReset)}});
+    }
+
+    void onHomeShow(CCObject* sender) {
+        int i = static_cast<CCNode*>(sender)->getTag();
+        if (i < 0 || i >= int(m_homeButtons.size())) return;
+        // toggle される前に呼ばれるので、今の逆が新しい状態（チェック＝表示）
+        bool show = !static_cast<CCMenuItemToggler*>(sender)->isToggled();
+        jpHomeSetHidden(m_homeButtons[i].menu, m_homeButtons[i].id, !show);
+        Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+    }
+
+    void onHomeMove(CCObject* sender) {
+        int tag = static_cast<CCNode*>(sender)->getTag();
+        int i = tag / 2, dir = (tag % 2) ? 1 : -1;
+        if (i < 0 || i >= int(m_homeButtons.size())) return;
+        jpHomeMove(m_homeButtons[i].menu, m_homeButtons[i].id, dir);
+        Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+    }
+
+    void onHomeReset(CCObject*) {
+        jpHomeReset();
+        Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
     }
 
     void listPlay() {

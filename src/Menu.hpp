@@ -62,3 +62,14 @@ bool jpPresetApply(std::string const& name);
 void jpPresetDelete(std::string const& name);
 std::string jpPresetCurrent();
 void jpPresetAskAndSave(std::function<void()> after);
+
+// HomeLayout.cpp: ホーム画面のボタンの並べ替え・非表示
+struct JpHomeButton {
+    std::string menu;
+    std::string id;
+    bool hidden;
+};
+std::vector<JpHomeButton> jpHomeButtons();
+void jpHomeSetHidden(std::string const& menu, std::string const& id, bool hide);
+void jpHomeMove(std::string const& menu, std::string const& id, int dir);
+void jpHomeReset();

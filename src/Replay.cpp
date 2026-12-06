@@ -58,7 +58,10 @@ struct ReplayFile {
     std::vector<Input> inputs;
     std::filesystem::path path;
     std::filesystem::path wav; // マイクの音（なければ空）
+    bool main = false;         // 公式レベルのリプレイか（ID がオンラインのレベルとぶつからないように）
 };
+
+bool isMainLevel(GJGameLevel* level) { return level && level->m_levelType == GJLevelType::Main; }
 
 std::filesystem::path replayDir() {
     auto dir = std::filesystem::path(Mod::get()->getSaveDir().native()) / "replays";
@@ -129,6 +132,7 @@ bool saveReplay(GJGameLevel* level, std::vector<Input> const& inputs, std::files
     if (!out) return false;
     out << "karuwaka-replay 1\n";
     out << "level " << level->m_levelID.value() << "\n";
+    if (isMainLevel(level)) out << "main 1\n";
     out << "name " << std::string(level->m_levelName) << "\n";
     out << "date " << date << "\n";
     for (auto const& in : inputs) out << in.tick << " " << (in.down ? 1 : 0) << " " << in.button << " " << (in.p1 ? 1 : 0) << "\n";
@@ -148,6 +152,7 @@ std::optional<ReplayFile> loadReplay(std::filesystem::path const& path) {
         if (line.starts_with("level ")) r.levelId = std::atoi(line.c_str() + 6);
         else if (line.starts_with("name ")) r.levelName = line.substr(5);
         else if (line.starts_with("date ")) r.date = line.substr(5);
+        else if (line.starts_with("main ")) r.main = true;
         else {
             std::istringstream ls(line);
             unsigned tick;
@@ -165,7 +170,8 @@ std::vector<ReplayFile> replaysFor(GJGameLevel* level) {
         if (e.path().extension() != ".kpr") continue;
         auto r = loadReplay(e.path());
         if (!r) continue;
-        bool match = level->m_levelID.value() > 0 ? r->levelId == level->m_levelID.value() : r->levelName == std::string(level->m_levelName);
+        bool match = level->m_levelID.value() > 0 ? (r->levelId == level->m_levelID.value() && (r->main == isMainLevel(level) || r->levelName == std::string(level->m_levelName)))
+                                                  : r->levelName == std::string(level->m_levelName);
         if (match) out.push_back(std::move(*r));
     }
     std::sort(out.begin(), out.end(), [](auto const& a, auto const& b) { return a.date > b.date; });

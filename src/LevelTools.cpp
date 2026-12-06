@@ -4,6 +4,7 @@
 
 #include "Cfg.hpp"
 #include <Geode/modify/LevelInfoLayer.hpp>
+#include <Geode/modify/LevelSelectLayer.hpp>
 #include <Geode/ui/NineSlice.hpp>
 #include <Geode/ui/BasedButtonSprite.hpp>
 #include <Geode/ui/Notification.hpp>
@@ -394,5 +395,46 @@ class $modify(LTLevelInfoLayer, LevelInfoLayer) {
     void onLayoutMap(CCObject*) {
         if (!m_level) return;
         if (auto p = LayoutPopup::create(m_level)) p->show();
+    }
+};
+
+// 公式レベルを選ぶ画面にも K++ ボタン（いま表示している公式レベルのツールを開く）
+class $modify(LTLevelSelectLayer, LevelSelectLayer) {
+    bool init(int page) {
+        if (!LevelSelectLayer::init(page)) return false;
+        auto win = CCDirector::sharedDirector()->getWinSize();
+        auto menu = CCMenu::create();
+        menu->setID("level-tools"_spr);
+        menu->setPosition({0, 0});
+        this->addChild(menu, 10);
+        auto spr = CircleButtonSprite::createWithSprite("kmenu.png"_spr, 0.85f, CircleBaseColor::Pink, CircleBaseSize::Small);
+        auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(LTLevelSelectLayer::onLevelTools));
+        btn->setID("level-tools-button"_spr);
+        btn->setPosition({28.f, win.height - 72.f});
+        menu->addChild(btn);
+        return true;
+    }
+
+    // いま真ん中に出ているページの公式レベル
+    GJGameLevel* currentLevel() {
+        auto scroll = m_scrollLayer;
+        if (!scroll || !scroll->m_pages || scroll->m_pages->count() == 0) return nullptr;
+        int n = int(scroll->m_pages->count());
+        int idx = ((scroll->m_page % n) + n) % n;
+        auto page = typeinfo_cast<LevelPage*>(scroll->m_pages->objectAtIndex(unsigned(idx)));
+        if (!page || !page->m_level) return nullptr;
+        int id = page->m_level->m_levelID.value();
+        if (id <= 0) return nullptr; // 「近日公開」などのページ
+        // プレイやリプレイに使えるよう、レベルの中身まで入ったものを取り直す
+        return GameLevelManager::sharedState()->getMainLevel(id, false);
+    }
+
+    void onLevelTools(CCObject*) {
+        if (auto level = currentLevel()) {
+            if (auto p = LevelToolsPopup::create(level)) p->show();
+        }
+        else {
+            Notification::create(tr("このページにはレベルがありません", "No level on this page"), NotificationIcon::Info, 2.f)->show();
+        }
     }
 };

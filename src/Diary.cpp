@@ -25,6 +25,7 @@ struct Day {
 
 std::string levelKey(GJGameLevel* level) {
     int id = level->m_levelID.value();
+    if (level->m_levelType == GJLevelType::Main) return fmt::format("diary:main:{}", id);
     if (id > 0) return fmt::format("diary:{}", id);
     return "diary:local:" + std::string(level->m_levelName);
 }

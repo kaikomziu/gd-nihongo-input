@@ -25,6 +25,7 @@ struct Goal {
 
 std::string goalKey(GJGameLevel* level) {
     int id = level->m_levelID.value();
+    if (level->m_levelType == GJLevelType::Main) return fmt::format("goals:main:{}", id);
     if (id > 0) return fmt::format("goals:{}", id);
     return "goals:local:" + std::string(level->m_levelName);
 }

@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.37.0",
+	"version": "v0.38.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -89,6 +89,12 @@
 			"type": "bool",
 			"name": "Show FPS",
 			"description": "Show the frame rate in the top left while playing.",
+			"default": false
+		},
+		"show-mode": {
+			"type": "bool",
+			"name": "Show game mode",
+			"description": "Show your game mode and speed (e.g. Ship 2x) in the top left while playing.",
 			"default": false
 		},
 		"show-keys": {

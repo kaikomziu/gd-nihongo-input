@@ -102,6 +102,8 @@ ToggleDef const kToggles[] = {
      "パーセントを小数点第二位まで表示（例: 45.67%）", "Show two decimals (e.g. 45.67%)"},
     {"show-fps", Tab::Play, "表示", "Display", "FPS 表示", "Show FPS",
      "プレイ中、左上に FPS を表示する", "Show the frame rate in the top left"},
+    {"show-mode", Tab::Play, "表示", "Display", "ゲームモードと速さを表示", "Show game mode",
+     "左上に「シップ  2x  ミニ」のように今の状態を出す（デュアルは 2 人分）", "Show e.g. \"Ship 2x Mini\" in the top left (both players in dual)"},
     {"show-keys", Tab::Play, "表示", "Display", "押しているキーを表示", "Show inputs",
      "ジャンプ（プラットフォーマーは ←・→ も）を押すと光る。2P は 2 段", "Lights up jump (and left / right in platformer). 2 rows in 2P"},
     {"keys-cps", Tab::Play, "表示", "Display", "CPS とクリック数", "Clicks per second",

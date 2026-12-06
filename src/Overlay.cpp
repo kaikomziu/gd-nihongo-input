@@ -1,5 +1,5 @@
 // プレイ中の表示と死亡まわり
-//   FPS 表示 / 押しているキーの表示 / 「記録されません」表示
+//   FPS 表示 / 押しているキーの表示 / 「記録されません」表示 / ゲームモードと速さの表示
 //   ベストの位置の線 / 死んだ位置の表示 / すぐリスポーン / 死亡エフェクト削除
 #include <Geode/Geode.hpp>
 
@@ -60,6 +60,8 @@ struct KeyBox {
 class Overlay : public CCNode {
     CCLabelBMFont* m_fps = nullptr;
     CCLabelBMFont* m_safe = nullptr;
+    CCLabelBMFont* m_mode = nullptr;
+    std::string m_modeText;
     CCNode* m_keys = nullptr;
     KeyBox m_box[2][3];
     CCLabelBMFont* m_stats = nullptr;
@@ -93,6 +95,13 @@ public:
         m_fps->setPosition({6.f, win.height - 4.f});
         this->addChild(m_fps);
 
+        // ゲームモードと速さ（左上、FPS の下）
+        m_mode = CCLabelBMFont::create("", "bigFont.fnt");
+        m_mode->setAnchorPoint({0.f, 1.f});
+        m_mode->setScale(0.3f);
+        m_mode->setOpacity(200);
+        this->addChild(m_mode);
+
         // 記録されません（上の中央）
         m_safe = CCLabelBMFont::create(ja() ? "記録されません" : "Not recorded", "bigFont.fnt");
         m_safe->setScale(0.32f);
@@ -116,6 +125,42 @@ public:
         m_keys->setVisible(setting("show-keys"));
         m_safe->setVisible(setting("noclip") || jpSpeedhackActive() || jpReplayPlaying());
         if (m_keys->isVisible()) this->layoutKeys();
+        m_mode->setVisible(setting("show-mode"));
+        auto win = CCDirector::sharedDirector()->getWinSize();
+        m_mode->setPosition({6.f, win.height - (m_fps->isVisible() ? 18.f : 4.f)});
+    }
+
+    // 1 人分の「シップ・2 倍速・ミニ・逆さ」
+    static std::string describe(PlayerObject* p) {
+        if (!p) return "";
+        bool j = ja();
+        std::string mode;
+        if (p->m_isShip) mode = p->m_isPlatformer ? (j ? "ジェットパック" : "Jetpack") : (j ? "シップ" : "Ship");
+        else if (p->m_isBall) mode = j ? "ボール" : "Ball";
+        else if (p->m_isBird) mode = "UFO";
+        else if (p->m_isDart) mode = j ? "ウェーブ" : "Wave";
+        else if (p->m_isRobot) mode = j ? "ロボット" : "Robot";
+        else if (p->m_isSpider) mode = j ? "スパイダー" : "Spider";
+        else if (p->m_isSwing) mode = j ? "スイング" : "Swing";
+        else mode = j ? "キューブ" : "Cube";
+        // 速さ（GD の内部の値 → 表示の倍率）
+        float s = p->m_playerSpeed;
+        char const* speed = s < 0.8f ? "0.5x" : s < 1.0f ? "1x" : s < 1.2f ? "2x" : s < 1.45f ? "3x" : "4x";
+        std::string out = mode + "  " + speed;
+        if (p->m_vehicleSize < 0.9f) out += j ? "  ミニ" : "  Mini";
+        if (p->m_isUpsideDown) out += j ? "  逆さ" : "  Flipped";
+        return out;
+    }
+
+    void updateMode() {
+        auto pl = PlayLayer::get();
+        if (!pl || !pl->m_player1) return;
+        auto text = describe(pl->m_player1);
+        if (pl->m_gameState.m_isDualMode && pl->m_player2) text += "   /   P2: " + describe(pl->m_player2);
+        if (text != m_modeText) {
+            m_modeText = text;
+            m_mode->setString(text.c_str());
+        }
     }
 
     // キー表示を並べる。プラットフォーマーなら ← ジャンプ →、ふつうはジャンプだけ。2P は 2 段
@@ -244,6 +289,7 @@ public:
             }
         }
         if (m_keys->isVisible()) this->paintKeys(dt);
+        if (m_mode->isVisible()) this->updateMode();
     }
 };
 

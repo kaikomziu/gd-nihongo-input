@@ -145,6 +145,8 @@ ToggleDef const kToggles[] = {
     {"auto-screenshot", Tab::Play, "スクリーンショット", "Screenshots", "クリア時に自動スクショ", "Auto screenshot on clear",
      "クリアした瞬間の画面を PNG で保存する", "Save a PNG when you beat a level"},
 
+    {"plat-autocp", Tab::Practice, "プラットフォーマー", "Platformer", "チェックポイントの自動配置", "Auto checkpoints",
+     "練習モードで地面にいるとき、決めた秒数ごとにチェックポイントを置く", "Place a checkpoint every few seconds on the ground in practice"},
     {"timing-judge", Tab::Practice, "リプレイ", "Replays", "早い・遅いの判定", "Early / late judge",
      "自分のクリアのリプレイを手本に、ジャンプが何 ms 早い・遅いかを出す", "Shows how many ms early/late your jumps are vs. your clear replay"},
     {"save-replays", Tab::Practice, "リプレイ", "Replays", "クリアのリプレイを保存", "Save clear replays",
@@ -1004,6 +1006,10 @@ protected:
 
     void listPractice() {
         this->listFromTable(Tab::Practice);
+        if (jp::rawFlag("plat-autocp")) {
+            this->stepper(tr("自動チェックポイントの間隔", "Auto checkpoint interval"), tr("何秒ごとに置くか（3 ブロック以上動いたときだけ）", "Seconds between checkpoints (only after moving 3+ blocks)"),
+                ja() ? fmt::format("{} 秒", jp::integer("plat-autocp-sec")) : fmt::format("{}s", jp::integer("plat-autocp-sec")), 20);
+        }
         // mp4 の書き出し（レベル画面の「リプレイ」の mp4 ボタン）
         this->section(tr("mp4 の書き出し", "mp4 export"));
         {
@@ -1734,7 +1740,7 @@ protected:
                 Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             }
         }
-        else if (setting == "editor-autobackup") {
+        else if (setting == "editor-autobackup" || setting == "plat-autocp") {
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
         }
         else if (setting == "defer-other-mods") {
@@ -1803,6 +1809,12 @@ protected:
         if (tag / 2 == 17) {
             int64_t v = std::clamp<int64_t>(jp::integer("editor-backup-minutes") + dir, 1, 60);
             mod->setSettingValue<int64_t>("editor-backup-minutes", v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 == 20) {
+            int64_t v = std::clamp<int64_t>(jp::integer("plat-autocp-sec") + dir, 1, 10);
+            mod->setSettingValue<int64_t>("plat-autocp-sec", v);
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }

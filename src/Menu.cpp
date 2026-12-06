@@ -782,6 +782,8 @@ protected:
                       "Discord status needs an application ID.\nCreate an app in the Discord Developer Portal and enter its ID."), 0.45f, kSubText);
         this->buttonRow({{tr("ID を入力（Geode の設定）", "Enter ID (Geode settings)"), menu_selector(KaruwakaMenu::onModSettings)}});
 
+        this->listPresets();
+
         this->section(tr("記録", "Stats"));
         this->text(jpStatsSummary(), 0.5f, {220, 220, 230});
         this->buttonRow({{tr("スクショのフォルダを開く", "Open screenshot folder"), menu_selector(KaruwakaMenu::onShotFolder)}});
@@ -916,6 +918,86 @@ protected:
                       "The pink K++ button on a level page has Copy ID, Details, Replays and Layout Map"), 0.45f, kSubText);
     }
 
+
+    // ---------- プリセット ----------
+    std::vector<std::string> m_presetNames;
+
+    void listPresets() {
+        this->section(tr("プリセット", "Presets"));
+        m_presetNames = jpPresetNames();
+        auto current = jpPresetCurrent();
+        if (m_presetNames.empty()) {
+            this->text(tr("今の設定に名前をつけて保存し、ワンクリックで切り替えられます（例: 練習用・動画用）",
+                          "Save your current settings with a name and switch with one click (e.g. Practice, Video)"), 0.48f, kSubText);
+        }
+        for (int i = 0; i < int(m_presetNames.size()); ++i) {
+            std::string name = m_presetNames[i];
+            bool using_ = name == current;
+            float h = 30.f;
+            m_items.push_back({h + 4.f, [this, name, using_, i, h](CCNode* parent, CCMenu* menu, float top, float w) {
+                float y = top - 2.f - h;
+                auto plate = panel(w, h, using_ ? 140 : 85, using_ ? ccColor3B{45, 30, 50} : ccColor3B{0, 0, 0});
+                plate->setPosition({0.f, y});
+                parent->addChild(plate, 0);
+                auto label = makeLabel(using_ ? fmt::format("{}   {}", name, tr("（使用中）", "(in use)")).c_str() : name.c_str(),
+                    "bigFont.fnt", 0.34f, w - 170.f, using_ ? kAccent : ccColor3B{235, 235, 240});
+                label->setPosition({10.f, y + h / 2});
+                parent->addChild(label, 1);
+                struct B { char const* t; SEL_MenuHandler sel; char const* bg; float x; };
+                B const btns[] = {
+                    {tr("使う", "Use"), menu_selector(KaruwakaMenu::onPresetUse), "GJ_button_01.png", w - 128.f},
+                    {tr("上書き", "Update"), menu_selector(KaruwakaMenu::onPresetUpdate), "GJ_button_04.png", w - 72.f},
+                    {"x", menu_selector(KaruwakaMenu::onPresetDelete), "GJ_button_06.png", w - 22.f},
+                };
+                for (auto const& b : btns) {
+                    auto spr = ButtonSprite::create(b.t, "bigFont.fnt", b.bg, 0.6f);
+                    spr->setScale(0.38f);
+                    auto btn = CCMenuItemSpriteExtra::create(spr, this, b.sel);
+                    btn->setTag(i);
+                    btn->setPosition({b.x, y + h / 2});
+                    menu->addChild(btn);
+                }
+            }});
+        }
+        this->buttonRow({{tr("今の設定をプリセットに保存", "Save current settings as a preset"), menu_selector(KaruwakaMenu::onPresetNew)}}, "GJ_button_01.png");
+    }
+
+    std::string presetAt(CCObject* sender) {
+        int i = static_cast<CCNode*>(sender)->getTag();
+        return (i >= 0 && i < int(m_presetNames.size())) ? m_presetNames[i] : std::string();
+    }
+
+    void onPresetNew(CCObject*) {
+        jpPresetAskAndSave([self = Ref(this)] { self->buildList(); });
+    }
+
+    void onPresetUse(CCObject* sender) {
+        auto name = presetAt(sender);
+        if (name.empty() || !jpPresetApply(name)) return;
+        Notification::create(ja() ? fmt::format("「{}」に切り替えました", name) : fmt::format("Switched to \"{}\"", name), NotificationIcon::Success, 2.f)->show();
+        Loader::get()->queueInMainThread([self = Ref(this)] { self->rebuild(); });
+    }
+
+    void onPresetUpdate(CCObject* sender) {
+        auto name = presetAt(sender);
+        if (name.empty()) return;
+        jpPresetSave(name);
+        Notification::create(ja() ? fmt::format("「{}」を今の設定で上書きしました", name) : fmt::format("Updated \"{}\"", name), NotificationIcon::Success, 2.f)->show();
+        Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+    }
+
+    void onPresetDelete(CCObject* sender) {
+        auto name = presetAt(sender);
+        if (name.empty()) return;
+        Ref<KaruwakaMenu> self = this;
+        createQuickPopup(tr("プリセットを消す", "Delete preset"),
+            ja() ? fmt::format("「{}」を消しますか？", name) : fmt::format("Delete \"{}\"?", name),
+            tr("やめる", "Cancel"), tr("消す", "Delete"), [self, name](FLAlertLayer*, bool yes) {
+                if (!yes) return;
+                jpPresetDelete(name);
+                self->buildList();
+            });
+    }
 
     // ---------- 連携 ----------
     int m_linkSub = 0; // 連携タブで選んでいる MOD（入っているものの中の番号）

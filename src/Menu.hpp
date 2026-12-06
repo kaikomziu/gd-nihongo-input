@@ -53,3 +53,12 @@ struct JpOverlapRow {
     int qol;
 };
 std::vector<JpOverlapRow> jpOverlapRows();
+
+// Presets.cpp: 設定のプリセット
+#include <functional>
+std::vector<std::string> jpPresetNames();
+void jpPresetSave(std::string const& name);
+bool jpPresetApply(std::string const& name);
+void jpPresetDelete(std::string const& name);
+std::string jpPresetCurrent();
+void jpPresetAskAndSave(std::function<void()> after);

@@ -18,6 +18,8 @@ void jpOpenReplays(GJGameLevel* level);
 // あなたの記録（Stats.cpp）
 std::string jpLevelStatsLine(GJGameLevel* level);
 
+void jpOpenDiary(GJGameLevel* level); // Diary.cpp
+
 namespace {
 
 bool ja() { return jp::flag("translate"); }
@@ -268,7 +270,7 @@ class LevelToolsPopup : public Popup {
     Ref<GJGameLevel> m_level;
 
     bool init(GJGameLevel* level) {
-        if (!Popup::init(300.f, 190.f, "GJ_square05.png")) return false;
+        if (!Popup::init(300.f, 234.f, "GJ_square05.png")) return false;
         m_level = level;
         auto size = m_mainLayer->getContentSize();
         auto title = CCLabelBMFont::create(tr("レベルのツール", "Level tools"), "goldFont.fnt");
@@ -290,9 +292,10 @@ class LevelToolsPopup : public Popup {
             {"詳細", "Details", menu_selector(LevelToolsPopup::onDetails)},
             {"リプレイ", "Replays", menu_selector(LevelToolsPopup::onReplays)},
             {"Layout Map", "Layout Map", menu_selector(LevelToolsPopup::onLayout)},
+            {"成長日記", "Diary", menu_selector(LevelToolsPopup::onDiary)},
         };
         // 2 列に並べる
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < int(std::size(buttons)); ++i) {
             auto spr = ButtonSprite::create(ja() ? buttons[i].ja : buttons[i].en, 110, 110, 0.7f, true, "goldFont.fnt", "GJ_button_04.png", 26.f);
             spr->setScale(0.75f);
             auto btn = CCMenuItemSpriteExtra::create(spr, this, buttons[i].sel);
@@ -307,6 +310,7 @@ class LevelToolsPopup : public Popup {
     void onCopyId(CCObject*) { copyLevelId(m_level); }
     void onDetails(CCObject*) { showLevelDetails(m_level); }
     void onReplays(CCObject*) { jpOpenReplays(m_level); }
+    void onDiary(CCObject*) { jpOpenDiary(m_level); }
     void onLayout(CCObject*) {
         if (auto p = LayoutPopup::create(m_level)) p->show();
     }

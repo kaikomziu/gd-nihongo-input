@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.54.0",
+	"version": "v0.55.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -102,6 +102,12 @@
 			"name": "Show \"Not recorded\"",
 			"description": "Show \"Not recorded\" at the top while noclip, speedhack or a replay is used. Never shown in mp4 exports.",
 			"default": true
+		},
+		"plat-splits": {
+			"type": "bool",
+			"name": "Platformer split times",
+			"description": "In platformer levels, show your time and the difference to your best at each checkpoint, and the sum of best segments.",
+			"default": false
 		},
 		"show-keys": {
 			"type": "bool",

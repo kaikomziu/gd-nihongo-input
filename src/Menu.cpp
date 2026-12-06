@@ -106,6 +106,8 @@ ToggleDef const kToggles[] = {
      "左上に「シップ  2x  ミニ」のように今の状態を出す（デュアルは 2 人分）", "Show e.g. \"Ship 2x Mini\" in the top left (both players in dual)"},
     {"show-safe-label", Tab::Play, "表示", "Display", "「記録されません」を表示", "Show \"Not recorded\"",
      "Noclip・スピードハック・リプレイ中に上に出す（mp4 には出さない）", "Shown during noclip / speedhack / replays (never in mp4)"},
+    {"plat-splits", Tab::Play, "プラットフォーマー", "Platformer", "区間タイムと理論値", "Split times",
+     "チェックポイントごとにタイムとベストとの差、クリアで理論値を出す", "Time and diff vs best at each checkpoint; sum of best on clear"},
     {"show-keys", Tab::Play, "表示", "Display", "押しているキーを表示", "Show inputs",
      "ジャンプ（プラットフォーマーは ←・→ も）を押すと光る。2P は 2 段", "Lights up jump (and left / right in platformer). 2 rows in 2P"},
     {"keys-cps", Tab::Play, "表示", "Display", "CPS とクリック数", "Clicks per second",

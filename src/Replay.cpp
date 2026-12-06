@@ -5,6 +5,8 @@
 // 再生: レベル画面の「リプレイ」から選ぶと、同じステップで同じ入力を入れてクリアを再現する。
 //   再生中は自分の入力は無視し、記録にも残らない（練習クリア扱い）。
 // 書き出し: replays フォルダの .kpr を友だちに送り、相手の replays に置けば再生できる。
+// マイク: 設定 replay-mic が ON なら、記録中の挑戦のマイクの音も録り、同じ名前の .wav に保存する。
+//   再生するときに .wav があれば、入力と一緒に声も流す。
 #include <Geode/Geode.hpp>
 
 #include "Cfg.hpp"
@@ -19,6 +21,14 @@
 #include <sstream>
 
 using namespace geode::prelude;
+
+// MicRecorder.cpp
+bool jpMicStart();
+void jpMicClear();
+void jpMicTick();
+void jpMicStop();
+bool jpMicRecording();
+bool jpMicSaveWav(std::filesystem::path const& path);
 
 namespace {
 
@@ -38,6 +48,7 @@ struct ReplayFile {
     std::string date;
     std::vector<Input> inputs;
     std::filesystem::path path;
+    std::filesystem::path wav; // マイクの音（なければ空）
 };
 
 std::filesystem::path replayDir() {
@@ -55,8 +66,45 @@ size_t g_playIndex = 0;
 bool g_playing = false;          // 再生中か
 bool g_injecting = false;        // 自分で入力を入れているところ
 std::vector<Input> g_pending;    // 次にレベルを始めたら再生する入力
+std::filesystem::path g_pendingWav; // 次に再生する声
+std::filesystem::path g_playWav;    // 再生中のリプレイの声
 
-bool saveReplay(GJGameLevel* level, std::vector<Input> const& inputs) {
+// 再生中の声（FMOD）
+FMOD::Sound* g_voice = nullptr;
+FMOD::Channel* g_voiceCh = nullptr;
+bool g_voiceStarted = false;     // この挑戦で声を流し始めたか
+bool g_micWarned = false;        // マイクが使えないと知らせたか
+
+void stopVoice(bool release) {
+    if (g_voiceCh) {
+        g_voiceCh->stop();
+        g_voiceCh = nullptr;
+    }
+    g_voiceStarted = false;
+    if (release && g_voice) {
+        g_voice->release();
+        g_voice = nullptr;
+    }
+}
+
+void startVoice() {
+    g_voiceStarted = true;
+    if (g_playWav.empty()) return;
+    auto engine = FMODAudioEngine::sharedEngine();
+    if (!engine || !engine->m_system) return;
+    if (!g_voice) {
+        auto u8 = g_playWav.u8string();
+        std::string path(reinterpret_cast<char const*>(u8.data()), u8.size());
+        if (engine->m_system->createSound(path.c_str(), FMOD_DEFAULT | FMOD_CREATESAMPLE, nullptr, &g_voice) != FMOD_OK) {
+            g_voice = nullptr;
+            return;
+        }
+    }
+    engine->m_system->playSound(g_voice, nullptr, false, &g_voiceCh);
+    if (g_voiceCh) g_voiceCh->setVolume(float(std::clamp(jp::num("replay-mic-volume"), 0.0, 2.0)));
+}
+
+bool saveReplay(GJGameLevel* level, std::vector<Input> const& inputs, std::filesystem::path* saved = nullptr) {
     std::time_t t = std::time(nullptr);
     std::tm tm{};
     localtime_s(&tm, &t);
@@ -65,6 +113,7 @@ bool saveReplay(GJGameLevel* level, std::vector<Input> const& inputs) {
     for (auto& c : safe) if (std::string_view("\\/:*?\"<>| ").find(c) != std::string_view::npos) c = '_';
     auto file = replayDir() / fmt::format("{}_{}_{:04}{:02}{:02}-{:02}{:02}{:02}.kpr", level->m_levelID.value(), safe,
         tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec);
+    if (saved) *saved = file;
     std::ofstream out(file, std::ios::binary);
     if (!out) return false;
     out << "karuwaka-replay 1\n";
@@ -82,6 +131,8 @@ std::optional<ReplayFile> loadReplay(std::filesystem::path const& path) {
     if (!std::getline(in, line) || !line.starts_with("karuwaka-replay")) return std::nullopt;
     ReplayFile r;
     r.path = path;
+    std::error_code ec;
+    if (auto wav = std::filesystem::path(path).replace_extension(".wav"); std::filesystem::exists(wav, ec)) r.wav = wav;
     while (std::getline(in, line)) {
         if (line.starts_with("level ")) r.levelId = std::atoi(line.c_str() + 6);
         else if (line.starts_with("name ")) r.levelName = line.substr(5);
@@ -146,8 +197,8 @@ class ReplayPopup : public Popup {
             plate->setAnchorPoint({0.f, 0.5f});
             plate->setPosition({12.f, y});
             m_mainLayer->addChild(plate);
-            auto l = CCLabelBMFont::create(fmt::format("{}   {} {}", m_list[i].date, m_list[i].inputs.size(),
-                ja() ? "回の入力" : "inputs").c_str(), "chatFont.fnt");
+            auto l = CCLabelBMFont::create(fmt::format("{}   {} {}{}", m_list[i].date, m_list[i].inputs.size(),
+                ja() ? "回の入力" : "inputs", m_list[i].wav.empty() ? "" : (ja() ? "   ＋声" : "   + voice")).c_str(), "chatFont.fnt");
             l->setScale(0.55f);
             l->setAnchorPoint({0.f, 0.5f});
             l->setPosition({20.f, y});
@@ -175,6 +226,7 @@ class ReplayPopup : public Popup {
         int i = static_cast<CCNode*>(sender)->getTag();
         if (i < 0 || size_t(i) >= m_list.size()) return;
         g_pending = m_list[i].inputs;
+        g_pendingWav = m_list[i].wav;
         Ref<GJGameLevel> level = m_level;
         this->onClose(nullptr);
         CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(level, false)));
@@ -215,6 +267,11 @@ class $modify(RPBaseLayer, GJBaseGameLayer) {
     }
 
     void processCommands(float dt, bool isHalfTick, bool isLastTick) {
+        if (PlayLayer::get() == static_cast<GJBaseGameLayer*>(this)) {
+            if (g_recordValid) jpMicTick();
+            // 声は挑戦の最初のステップから流す（録音も最初のステップから始まる）
+            if (g_playing && !g_voiceStarted) startVoice();
+        }
         if (g_playing && PlayLayer::get() == static_cast<GJBaseGameLayer*>(this)) {
             unsigned now = m_gameState.m_currentProgress;
             while (g_playIndex < g_playback.size() && g_playback[g_playIndex].tick <= now) {
@@ -233,10 +290,22 @@ class $modify(RPPlayLayer, PlayLayer) {
         g_playing = !g_pending.empty();
         g_playback = std::move(g_pending);
         g_pending.clear();
+        stopVoice(true);
+        g_playWav = g_playing ? std::move(g_pendingWav) : std::filesystem::path();
+        g_pendingWav.clear();
         g_playIndex = 0;
         if (!PlayLayer::init(level, dontCreateObjects)) return false;
         g_recording.clear();
         g_recordValid = !m_isPracticeMode && !m_isTestMode && !g_playing;
+        // マイクを録る（記録する挑戦のときだけ）
+        if (jp::flag("replay-mic") && jp::flag("save-replays") && !g_playing) {
+            if (!jpMicStart() && !g_micWarned) {
+                g_micWarned = true;
+                Notification::create(tr("マイクを使えませんでした（Windows の設定でマイクへのアクセスを確認してください）",
+                                        "Couldn't use the microphone (check microphone access in Windows settings)"), NotificationIcon::Warning, 4.f)->show();
+            }
+        }
+        else jpMicStop();
         if (g_playing) {
             auto label = CCLabelBMFont::create(ja() ? "リプレイ再生中" : "Replay", "bigFont.fnt");
             label->setScale(0.35f);
@@ -254,6 +323,8 @@ class $modify(RPPlayLayer, PlayLayer) {
         g_recording.clear();
         g_recordValid = !m_isPracticeMode && !m_isTestMode && !g_playing;
         g_playIndex = 0; // 再生中なら最初から入れ直す
+        jpMicClear();    // 録音もこの挑戦の最初から
+        stopVoice(false); // 声も最初から流し直す
     }
 
     void togglePracticeMode(bool practice) {
@@ -268,18 +339,34 @@ class $modify(RPPlayLayer, PlayLayer) {
         PlayLayer::levelComplete();
         // Noclip などで練習クリア扱いになったものは保存しない
         if (save && !m_isPracticeMode && m_level) {
-            bool ok = saveReplay(m_level, inputs);
-            Notification::create(ok ? tr("クリアのリプレイを保存しました", "Saved a replay of your clear")
+            std::filesystem::path file;
+            bool ok = saveReplay(m_level, inputs, &file);
+            bool voice = ok && jpMicRecording() && jpMicSaveWav(std::filesystem::path(file).replace_extension(".wav"));
+            Notification::create(ok ? (voice ? tr("クリアのリプレイを声つきで保存しました", "Saved a replay of your clear with voice")
+                                             : tr("クリアのリプレイを保存しました", "Saved a replay of your clear"))
                                     : tr("リプレイを保存できませんでした", "Could not save the replay"),
                 ok ? NotificationIcon::Success : NotificationIcon::Error)->show();
         }
         g_recordValid = false;
     }
 
+    void pauseGame(bool unfocused) {
+        PlayLayer::pauseGame(unfocused);
+        if (g_voiceCh) g_voiceCh->setPaused(true);
+    }
+
+    void resume() {
+        PlayLayer::resume();
+        if (g_voiceCh) g_voiceCh->setPaused(false);
+    }
+
     void onQuit() {
         g_playing = false;
         g_playback.clear();
         g_recordValid = false;
+        stopVoice(true);
+        g_playWav.clear();
+        jpMicStop();
         PlayLayer::onQuit();
     }
 };

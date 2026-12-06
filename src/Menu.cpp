@@ -133,6 +133,8 @@ ToggleDef const kToggles[] = {
 
     {"save-replays", Tab::Practice, "リプレイ", "Replays", "クリアのリプレイを保存", "Save clear replays",
      "0% から通常クリアしたら入力を保存。レベル画面の「リプレイ」で再生", "Save your inputs on a clear; play from the level page"},
+    {"replay-mic", Tab::Practice, "リプレイ", "Replays", "マイクの音も入れる", "Record microphone too",
+     "遊んでいるあいだのマイクの音を録って、リプレイと一緒に保存・再生する", "Record your mic while playing and play it back with the replay", "save-replays"},
 
     {"no-slider-limit", Tab::Editor, "編集", "Editing", "スライダー制限なし", "No slider limit",
      "スライダーをいつもの最小・最大より先まで動かせる", "Let sliders go past their min and max"},
@@ -776,6 +778,12 @@ protected:
 
     void listPractice() {
         this->listFromTable(Tab::Practice);
+        if (jp::flag("save-replays") && jp::flag("replay-mic")) {
+            this->stepper(tr("リプレイの声の大きさ", "Replay voice volume"), tr("0.00〜2.00（再生するとき）", "0.00 - 2.00 (when playing back)"),
+                fmt::format("{:.2f}", jp::num("replay-mic-volume")), 13);
+            this->text(tr("声は、記録した挑戦のあいだだけ録ります（ポーズ中は録りません）。\nリプレイのフォルダに .kpr と同じ名前の .wav で保存されます",
+                          "Your voice is recorded only during the recorded attempt (not while paused).\nIt is saved as a .wav next to the .kpr in the replays folder"), 0.45f, kSubText);
+        }
         this->gap(4.f);
         this->text(tr("スマート開始位置・練習の一発クリアのアイデア元: QOLMOD（TheSillyDoggo）",
                       "Smart StartPos / Practice one-run idea: QOLMod by TheSillyDoggo"), 0.45f, {140, 140, 155});
@@ -1308,6 +1316,10 @@ protected:
                 Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             }
         }
+        else if (setting == "save-replays" || setting == "replay-mic") {
+            // 子の項目（マイク・声の大きさ）を開く・閉じる
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+        }
         else if (setting == "show-keys") {
             // 子の項目（CPS・位置・大きさ）を開く・閉じる
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
@@ -1343,6 +1355,12 @@ protected:
             if (v > hi) v = lo;
             if (v < lo) v = hi;
             mod->setSettingValue<int64_t>(key, v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 == 13) {
+            double v = std::clamp(std::round((jp::num("replay-mic-volume") + dir * 0.1) * 100.0) / 100.0, 0.0, 2.0);
+            mod->setSettingValue<double>("replay-mic-volume", v);
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }

@@ -13,7 +13,7 @@ endif()
 
 add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
 
-target_link_libraries(${PROJECT_NAME} imm32)
+target_link_libraries(${PROJECT_NAME} imm32 winmm)
 target_compile_options(${PROJECT_NAME} PRIVATE /utf-8)
 
 setup_geode_mod(${PROJECT_NAME})

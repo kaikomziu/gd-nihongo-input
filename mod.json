@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.34.0",
+	"version": "v0.35.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -90,6 +90,20 @@
 			"name": "Show inputs",
 			"description": "Show which buttons (left, jump, right) you are pressing.",
 			"default": false
+		},
+		"replay-mic": {
+			"type": "bool",
+			"name": "Record microphone in replays",
+			"description": "Record your microphone while playing and save it with clear replays. It plays back with the replay.",
+			"default": false
+		},
+		"replay-mic-volume": {
+			"type": "float",
+			"name": "Replay voice volume",
+			"description": "Volume of the recorded voice when playing a replay.",
+			"default": 1.0,
+			"min": 0.0,
+			"max": 2.0
 		},
 		"lt-hide-overlay": {
 			"type": "bool",

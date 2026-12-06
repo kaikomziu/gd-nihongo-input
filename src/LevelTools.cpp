@@ -19,6 +19,7 @@ void jpOpenReplays(GJGameLevel* level);
 std::string jpLevelStatsLine(GJGameLevel* level);
 
 void jpOpenDiary(GJGameLevel* level); // Diary.cpp
+void jpOpenGoals(GJGameLevel* level); // Goals.cpp
 
 namespace {
 
@@ -293,6 +294,7 @@ class LevelToolsPopup : public Popup {
             {"リプレイ", "Replays", menu_selector(LevelToolsPopup::onReplays)},
             {"Layout Map", "Layout Map", menu_selector(LevelToolsPopup::onLayout)},
             {"成長日記", "Diary", menu_selector(LevelToolsPopup::onDiary)},
+            {"やり込み表", "Goals", menu_selector(LevelToolsPopup::onGoals)},
         };
         // 2 列に並べる
         for (int i = 0; i < int(std::size(buttons)); ++i) {
@@ -311,6 +313,7 @@ class LevelToolsPopup : public Popup {
     void onDetails(CCObject*) { showLevelDetails(m_level); }
     void onReplays(CCObject*) { jpOpenReplays(m_level); }
     void onDiary(CCObject*) { jpOpenDiary(m_level); }
+    void onGoals(CCObject*) { jpOpenGoals(m_level); }
     void onLayout(CCObject*) {
         if (auto p = LayoutPopup::create(m_level)) p->show();
     }

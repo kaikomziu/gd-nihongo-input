@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.51.0",
+	"version": "v0.52.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -171,6 +171,24 @@
 			"type": "bool",
 			"name": "Use GPU encoder",
 			"description": "Use the graphics card's video encoder (NVIDIA / AMD / Intel) for mp4 when available.",
+			"default": true
+		},
+		"eclipse-labels": {
+			"type": "bool",
+			"name": "Eclipse label variables",
+			"description": "Give karuwaka values (CPS, clicks, mode, timing) to Eclipse labels as {karuwaka_cps} etc.",
+			"default": true
+		},
+		"globed-no-cheats": {
+			"type": "bool",
+			"name": "No cheats in Globed",
+			"description": "Turn off noclip and speedhack while playing online with Globed.",
+			"default": true
+		},
+		"gddl-card": {
+			"type": "bool",
+			"name": "GDDL tier on clear card",
+			"description": "Put the GDDL tier (from GDDL Integration) on the clear card.",
 			"default": true
 		},
 		"lt-hide-overlay": {

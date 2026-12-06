@@ -402,3 +402,11 @@ class $modify(OVPlayerObject, PlayerObject) {
         PlayerObject::playDeathEffect();
     }
 };
+
+// ほかの MOD への値の受け渡し用（ModLinks.cpp）
+int jpCps() { return currentCps(); }
+int jpClicksAttempt() { return g_clicksAttempt; }
+std::string jpModeText() {
+    auto pl = PlayLayer::get();
+    return pl && pl->m_player1 ? Overlay::describe(pl->m_player1) : std::string();
+}

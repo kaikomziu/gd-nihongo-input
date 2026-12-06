@@ -33,6 +33,7 @@ T const& cached(std::string_view key) {
 } // namespace
 
 bool jpOtherModHas(std::string_view key); // ModConflicts.cpp
+bool jpGlobedActive();                    // ModLinks.cpp
 
 namespace jp {
 
@@ -41,6 +42,8 @@ bool rawFlag(std::string_view key) { return cached<bool>(key); }
 bool flag(std::string_view key) {
     bool v = cached<bool>(key);
     if (v && key != "defer-other-mods" && cached<bool>("defer-other-mods") && jpOtherModHas(key)) return false;
+    // Globed で遊んでいるあいだは、チート系を止める
+    if (v && (key == "noclip" || key == "speedhack") && cached<bool>("globed-no-cheats") && jpGlobedActive()) return false;
     return v;
 }
 double num(std::string_view key) { return cached<double>(key); }

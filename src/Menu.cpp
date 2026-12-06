@@ -198,6 +198,8 @@ LinkMod const kLinkMods[] = {
     {"cdc.level_thumbnails", "Level Thumbnails", "レベルの画像（サムネイル）を表示・撮影する MOD", "Shows and takes level thumbnails"},
     {"eclipse.eclipse-menu", "Eclipse", "チート・便利機能のメニュー", "Hack / utility menu"},
     {"thesillydoggo.qolmod", "QOLMod", "チート・便利機能のメニュー", "Hack / utility menu"},
+    {"dankmeme.globed2", "Globed", "みんなで同じレベルを遊べるオンライン MOD", "Play levels online together"},
+    {"b1rtek.gddlintegration", "GDDL", "デーモンの難しさ（Tier）を表示する MOD", "Shows demon difficulty tiers"},
 };
 
 // 「ほかの MOD 優先」のチェック項目（連携タブの全般に出す）
@@ -1176,7 +1178,22 @@ protected:
         if (!mods[sub]) return this->listLinkGeneral();
         std::string_view id = mods[sub]->id;
         if (id == "cdc.level_thumbnails") this->listLinkLevelThumbnails();
-        else if (id == "eclipse.eclipse-menu") this->listLinkOverlaps(true);
+        else if (id == "eclipse.eclipse-menu") {
+            this->listLinkEclipseLabels();
+            this->listLinkOverlaps(true);
+        }
+        else if (id == "dankmeme.globed2") {
+            this->section("Globed");
+            this->toggle(ToggleDef{"globed-no-cheats", Tab::Link, "", "", "Globed 中はチート系を止める", "No cheats in Globed",
+                "オンラインで遊んでいるあいだは Noclip・スピードハックを止める", "Turn off noclip and speedhack while playing online"});
+        }
+        else if (id == "b1rtek.gddlintegration") {
+            this->section("GDDL");
+            this->toggle(ToggleDef{"gddl-card", Tab::Link, "", "", "記念カードに Tier を入れる", "Tier on clear card",
+                "GDDL Integration が知っているレベルなら、クリアの記念カードに「GDDL Tier 12」を入れる", "Adds \"GDDL Tier 12\" to the clear card when known"});
+            this->text(tr("Tier は GDDL Integration が保存している一覧から読みます（GDDL の一覧を一度開くと増えます）",
+                          "Tiers come from GDDL Integration's saved list (open its list once to fill it)"), 0.42f, kSubText);
+        }
         else if (id == "thesillydoggo.qolmod") this->listLinkOverlaps(false);
     }
 
@@ -1212,6 +1229,15 @@ protected:
             }
             this->buttonRow({{tr("Level Thumbnails を入れる", "Get Level Thumbnails"), menu_selector(KaruwakaMenu::onLevelThumbnails)}}, "GJ_button_01.png");
         }
+    }
+
+    // Eclipse: ラベルに渡す変数
+    void listLinkEclipseLabels() {
+        this->section(tr("Eclipse のラベル", "Eclipse labels"));
+        this->toggle(ToggleDef{"eclipse-labels", Tab::Link, "", "", "karuwaka の値をラベルに渡す", "Give values to labels",
+            "Eclipse のラベルに下の名前を書くと、karuwaka の値が出る", "Write the names below in an Eclipse label to show karuwaka values"});
+        this->text(tr("{karuwaka_cps}  1 秒あたりのクリック数\n{karuwaka_clicks}  この挑戦のクリック数\n{karuwaka_mode}  ゲームモードと速さ\n{karuwaka_timing}  早い・遅いの平均（ms）\n{karuwaka_timing_count}  判定した回数",
+                      "{karuwaka_cps}  clicks per second\n{karuwaka_clicks}  clicks this attempt\n{karuwaka_mode}  game mode and speed\n{karuwaka_timing}  avg early/late (ms)\n{karuwaka_timing_count}  judged presses"), 0.45f, {220, 220, 230});
     }
 
     // Eclipse・QOLMod: かぶる機能と、その MOD での ON/OFF

@@ -158,3 +158,9 @@ class $modify(TMBaseLayer, GJBaseGameLayer) {
         if (auto j = currentJudge()) j->show(ms);
     }
 };
+
+// この挑戦の早い・遅いの平均（ms）と回数（ModLinks.cpp で Eclipse に渡す）
+double jpTimingAvg(int& count) {
+    count = g_count;
+    return g_count > 0 ? g_sum / g_count : 0.0;
+}

@@ -14,6 +14,8 @@
 
 using namespace geode::prelude;
 
+int jpGddlTier(int levelID); // ModLinks.cpp
+
 namespace {
 
 bool ja() { return jp::flag("translate"); }
@@ -129,6 +131,11 @@ std::pair<Ref<CCRenderTexture>, std::filesystem::path> makeCard(PlayLayer* pl) {
     float maxW = win.width - 130.f;
     if (nameLabel->getScaledContentSize().width > maxW) nameLabel->setScale(0.85f * maxW / nameLabel->getScaledContentSize().width);
     card->addChild(nameLabel);
+    // GDDL Integration の Tier（入っていて、わかるときだけ）
+    if (int tier = jp::flag("gddl-card") ? jpGddlTier(level->m_levelID.value()) : 0; tier > 0) {
+        auto t = label(fmt::format("GDDL Tier {}", tier), "goldFont.fnt", 0.55f, {win.width - 80.f, win.height - 104.f}, {1.f, 0.5f});
+        card->addChild(t);
+    }
     if (!std::string(level->m_creatorName).empty()) {
         card->addChild(label(fmt::format("by {}", std::string(level->m_creatorName)), "chatFont.fnt", 0.8f, {left, win.height - 104.f}, {0.f, 0.5f}, {210, 210, 220}));
     }

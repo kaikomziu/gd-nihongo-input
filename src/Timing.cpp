@@ -15,15 +15,17 @@
 using namespace geode::prelude;
 
 std::vector<unsigned> jpReferencePresses(GJGameLevel* level); // Replay.cpp
+std::vector<double> jpReferencePressTimes(GJGameLevel* level); // Replay.cpp（時刻のない古いリプレイなら空）
 bool jpReplayPlaying();                                       // Replay.cpp
 bool jpExportActive();                                        // VideoExport.cpp
 
 namespace {
 
-constexpr double kMsPerTick = 1000.0 / 240.0;
-constexpr int kWindowTicks = 36; // 前後 150ms
+constexpr double kMsPerTick = 1000.0 / 240.0; // 時刻のない古いリプレイのときだけ使う
+constexpr double kWindowMs = 150.0;           // 前後 150ms
 
-std::vector<unsigned> g_ref;  // 手本の押したステップ
+std::vector<double> g_ref;    // 手本の押したタイミング（ms）
+bool g_refByTime = false;     // 時刻で比べるか（新しいリプレイ）。false ならステップで比べる
 std::vector<bool> g_used;     // もう比べたもの
 bool g_active = false;        // この挑戦で判定するか
 double g_sum = 0.0;           // この挑戦のずれの合計（平均を出す）
@@ -119,7 +121,18 @@ void resetAttempt(PlayLayer* pl) {
 class $modify(TMPlayLayer, PlayLayer) {
     bool init(GJGameLevel* level, bool dontCreateObjects) {
         if (!PlayLayer::init(level, dontCreateObjects)) return false;
-        g_ref = jp::flag("timing-judge") ? jpReferencePresses(level) : std::vector<unsigned>{};
+        g_ref.clear();
+        g_refByTime = false;
+        if (jp::flag("timing-judge")) {
+            auto times = jpReferencePressTimes(level);
+            if (!times.empty()) {
+                g_refByTime = true;
+                for (double t : times) g_ref.push_back(t * 1000.0);
+            }
+            else {
+                for (unsigned tick : jpReferencePresses(level)) g_ref.push_back(tick * kMsPerTick);
+            }
+        }
         if (auto j = Judge::create()) this->addChild(j, 1001);
         resetAttempt(this);
         return true;
@@ -137,14 +150,16 @@ class $modify(TMBaseLayer, GJBaseGameLayer) {
         if (!g_active || !down || button != 1 || !isPlayer1 || jpExportActive()) return;
         auto pl = PlayLayer::get();
         if (pl != static_cast<GJBaseGameLayer*>(this)) return;
-        int now = int(m_gameState.m_currentProgress);
-        // 手本の中で一番近い、まだ使っていない押したステップ
-        auto it = std::lower_bound(g_ref.begin(), g_ref.end(), unsigned(std::max(0, now - kWindowTicks)));
-        int best = -1, bestDiff = kWindowTicks + 1;
-        for (; it != g_ref.end() && int(*it) <= now + kWindowTicks; ++it) {
+        // 今のタイミング（ms）: 新しいリプレイは挑戦の時間、古いものはステップから
+        double now = g_refByTime ? pl->m_attemptTime * 1000.0 : m_gameState.m_currentProgress * kMsPerTick;
+        // 手本の中で一番近い、まだ使っていないもの
+        auto it = std::lower_bound(g_ref.begin(), g_ref.end(), now - kWindowMs);
+        int best = -1;
+        double bestDiff = kWindowMs + 1.0;
+        for (; it != g_ref.end() && *it <= now + kWindowMs; ++it) {
             size_t idx = size_t(it - g_ref.begin());
             if (g_used[idx]) continue;
-            int d = now - int(*it);
+            double d = now - *it;
             if (std::abs(d) < std::abs(bestDiff)) {
                 bestDiff = d;
                 best = int(idx);
@@ -152,7 +167,7 @@ class $modify(TMBaseLayer, GJBaseGameLayer) {
         }
         if (best < 0) return; // 手本にない押し方（余分なクリック）
         g_used[size_t(best)] = true;
-        double ms = bestDiff * kMsPerTick;
+        double ms = bestDiff;
         g_sum += ms;
         ++g_count;
         if (auto j = currentJudge()) j->show(ms);

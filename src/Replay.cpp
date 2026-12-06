@@ -49,6 +49,7 @@ struct Input {
     bool down;
     int button;
     bool p1;
+    double time = -1.0; // 押した・離した時刻（挑戦の始めからの秒。古いリプレイにはない）
 };
 
 struct ReplayFile {
@@ -59,6 +60,7 @@ struct ReplayFile {
     std::filesystem::path path;
     std::filesystem::path wav; // マイクの音（なければ空）
     bool main = false;         // 公式レベルのリプレイか（ID がオンラインのレベルとぶつからないように）
+    double totalTime = -1.0;   // クリアまでの時間（秒。古いリプレイにはない）
 };
 
 bool isMainLevel(GJGameLevel* level) { return level && level->m_levelType == GJLevelType::Main; }
@@ -79,6 +81,8 @@ bool g_playing = false;          // 再生中か
 bool g_injecting = false;        // 自分で入力を入れているところ
 std::vector<Input> g_pending;    // 次にレベルを始めたら再生する入力
 std::filesystem::path g_pendingWav; // 次に再生する声
+double g_pendingTotal = -1.0;       // 次に再生するリプレイの全体の時間
+double g_playTotal = -1.0;          // 再生中のリプレイの全体の時間
 std::filesystem::path g_playWav;    // 再生中のリプレイの声
 
 // 再生中の声（FMOD）
@@ -118,7 +122,7 @@ void startVoice() {
     if (g_voiceCh) g_voiceCh->setVolume(float(std::clamp(jp::num("replay-mic-volume"), 0.0, 2.0)));
 }
 
-bool saveReplay(GJGameLevel* level, std::vector<Input> const& inputs, std::filesystem::path* saved = nullptr) {
+bool saveReplay(GJGameLevel* level, std::vector<Input> const& inputs, double totalTime, std::filesystem::path* saved = nullptr) {
     std::time_t t = std::time(nullptr);
     std::tm tm{};
     localtime_s(&tm, &t);
@@ -135,7 +139,8 @@ bool saveReplay(GJGameLevel* level, std::vector<Input> const& inputs, std::files
     if (isMainLevel(level)) out << "main 1\n";
     out << "name " << std::string(level->m_levelName) << "\n";
     out << "date " << date << "\n";
-    for (auto const& in : inputs) out << in.tick << " " << (in.down ? 1 : 0) << " " << in.button << " " << (in.p1 ? 1 : 0) << "\n";
+    out << fmt::format("time {:.3f}\n", totalTime);
+    for (auto const& in : inputs) out << fmt::format("{} {} {} {} {:.4f}\n", in.tick, in.down ? 1 : 0, in.button, in.p1 ? 1 : 0, in.time);
     return out.good();
 }
 
@@ -153,11 +158,16 @@ std::optional<ReplayFile> loadReplay(std::filesystem::path const& path) {
         else if (line.starts_with("name ")) r.levelName = line.substr(5);
         else if (line.starts_with("date ")) r.date = line.substr(5);
         else if (line.starts_with("main ")) r.main = true;
+        else if (line.starts_with("time ")) r.totalTime = std::atof(line.c_str() + 5);
         else {
             std::istringstream ls(line);
             unsigned tick;
             int down, button, p1;
-            if (ls >> tick >> down >> button >> p1) r.inputs.push_back({tick, down != 0, button, p1 != 0});
+            if (ls >> tick >> down >> button >> p1) {
+                double time = -1.0;
+                if (!(ls >> time)) time = -1.0;
+                r.inputs.push_back({tick, down != 0, button, p1 != 0, time});
+            }
         }
     }
     return r;
@@ -251,6 +261,7 @@ class ReplayPopup : public Popup {
         if (i < 0 || size_t(i) >= m_list.size()) return;
         g_pending = m_list[i].inputs;
         g_pendingWav = m_list[i].wav;
+        g_pendingTotal = m_list[i].totalTime;
         Ref<GJGameLevel> level = m_level;
         this->onClose(nullptr);
         CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(level, false)));
@@ -267,6 +278,7 @@ class ReplayPopup : public Popup {
             jpExportArm(out);
             g_pending = replay.inputs;
             g_pendingWav = replay.wav;
+            g_pendingTotal = replay.totalTime;
             self->onClose(nullptr);
             CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(level, false)));
         });
@@ -300,6 +312,41 @@ std::vector<unsigned> jpReferencePresses(GJGameLevel* level) {
     return out;
 }
 
+// 手本のリプレイの、P1 がジャンプを押した時刻（秒）。時刻のない古いリプレイなら空
+std::vector<double> jpReferencePressTimes(GJGameLevel* level) {
+    std::vector<double> out;
+    if (!level) return out;
+    auto list = replaysFor(level);
+    if (list.empty()) return out;
+    for (auto const& in : list.front().inputs) {
+        if (!(in.down && in.button == 1 && in.p1)) continue;
+        if (in.time < 0) return {};
+        out.push_back(in.time);
+    }
+    return out;
+}
+
+// 再生中のリプレイの全体の時間（秒。わからなければ -1）
+double jpReplayTotalTime() { return g_playTotal; }
+
+// 再生中のリプレイで、ある時刻（秒）に当たるステップ。時刻のない古いリプレイなら -1
+// 入力の時刻のあいだはまっすぐつなぎ、最後の入力のあとは同じ割合でのばす
+long long jpReplayTickForTime(double t) {
+    Input const* prev = nullptr;
+    for (auto const& in : g_playback) {
+        if (in.time < 0) return -1;
+        if (in.time >= t) {
+            if (!prev || in.time - prev->time < 1e-6) return in.tick;
+            double f = (t - prev->time) / (in.time - prev->time);
+            return (long long)(prev->tick + f * (double(in.tick) - prev->tick));
+        }
+        prev = &in;
+    }
+    if (!prev) return t <= 0 ? 0 : -1;
+    double rate = prev->time > 0.01 ? double(prev->tick) / prev->time : 240.0;
+    return (long long)(prev->tick + (t - prev->time) * rate);
+}
+
 // 再生中のリプレイの最後の入力のステップ（再生バーの長さに使う）
 unsigned jpReplayLastTick() { return g_playback.empty() ? 0 : g_playback.back().tick; }
 
@@ -316,7 +363,7 @@ class $modify(RPBaseLayer, GJBaseGameLayer) {
         auto pl = PlayLayer::get();
         if (g_playing && !g_injecting && pl == static_cast<GJBaseGameLayer*>(this)) return; // 再生中は自分の入力を無視
         if (pl == static_cast<GJBaseGameLayer*>(this) && !g_playing && g_recordValid) {
-            g_recording.push_back({m_gameState.m_currentProgress, down, button, isPlayer1});
+            g_recording.push_back({m_gameState.m_currentProgress, down, button, isPlayer1, pl->m_attemptTime});
         }
         GJBaseGameLayer::handleButton(down, button, isPlayer1);
     }
@@ -355,6 +402,8 @@ class $modify(RPPlayLayer, PlayLayer) {
         stopVoice(true);
         g_playWav = g_playing ? std::move(g_pendingWav) : std::filesystem::path();
         g_pendingWav.clear();
+        g_playTotal = g_playing ? g_pendingTotal : -1.0;
+        g_pendingTotal = -1.0;
         g_playIndex = 0;
         if (!PlayLayer::init(level, dontCreateObjects)) return false;
         g_recording.clear();
@@ -401,6 +450,7 @@ class $modify(RPPlayLayer, PlayLayer) {
         bool save = g_recordValid && !g_playing && !m_isPracticeMode && !m_isTestMode && !g_recording.empty()
             && jp::flag("save-replays");
         auto inputs = g_recording;
+        double total = m_attemptTime;
         PlayLayer::levelComplete();
         if (jpExportActive()) {
             // クリアの演出を少し映してから終える
@@ -410,7 +460,7 @@ class $modify(RPPlayLayer, PlayLayer) {
         // Noclip などで練習クリア扱いになったものは保存しない
         if (save && !m_isPracticeMode && m_level) {
             std::filesystem::path file;
-            bool ok = saveReplay(m_level, inputs, &file);
+            bool ok = saveReplay(m_level, inputs, total, &file);
             bool voice = ok && jpMicRecording() && jpMicSaveWav(std::filesystem::path(file).replace_extension(".wav"));
             Notification::create(ok ? (voice ? tr("クリアのリプレイを声つきで保存しました", "Saved a replay of your clear with voice")
                                              : tr("クリアのリプレイを保存しました", "Saved a replay of your clear"))

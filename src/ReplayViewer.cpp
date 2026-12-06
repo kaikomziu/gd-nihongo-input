@@ -16,6 +16,8 @@ using namespace geode::prelude;
 
 bool jpReplayPlaying();        // Replay.cpp
 unsigned jpReplayLastTick();   // Replay.cpp
+double jpReplayTotalTime();    // Replay.cpp（わからなければ -1）
+long long jpReplayTickForTime(double t); // Replay.cpp（古いリプレイなら -1）
 bool jpExportActive();         // VideoExport.cpp
 bool jpExportArmed();          // VideoExport.cpp
 
@@ -23,7 +25,7 @@ namespace {
 
 constexpr float kSpeeds[] = {0.25f, 0.5f, 1.f, 2.f, 4.f};
 constexpr float kSeekSpeed = 16.f;
-constexpr double kTicksPerSec = 240.0;
+constexpr double kTicksPerSec = 240.0; // 時刻のない古いリプレイで、割合がまだわからないときだけ使う
 
 int g_speedIdx = 2;     // 1 倍
 bool g_paused = false;
@@ -49,9 +51,40 @@ unsigned currentTick() {
     return pl ? pl->m_gameState.m_currentProgress : 0;
 }
 
-std::string fmtTicks(long long t) {
-    int s = int(double(t) / kTicksPerSec);
+double currentTime() {
+    auto pl = PlayLayer::get();
+    return pl ? pl->m_attemptTime : 0.0;
+}
+
+std::string fmtSec(double t) {
+    int s = int(std::max(0.0, t));
     return fmt::format("{}:{:02}", s / 60, s % 60);
+}
+
+// 1 秒あたりのステップ（今までの進み方から出す）
+double ticksPerSec() {
+    double t = currentTime();
+    unsigned tick = currentTick();
+    return (t > 1.0 && tick > 0) ? double(tick) / t : kTicksPerSec;
+}
+
+// 全体の時間。保存されていなければ、今までの進み方から見積もる（approx = true）
+double totalTime(bool& approx) {
+    double saved = jpReplayTotalTime();
+    if (saved > 0) {
+        approx = false;
+        return std::max(saved, currentTime());
+    }
+    approx = true;
+    double est = double(jpReplayLastTick()) / ticksPerSec();
+    return std::max(est, currentTime());
+}
+
+// ある時刻（秒）のステップ
+long long tickForTime(double t) {
+    long long tick = jpReplayTickForTime(t);
+    if (tick >= 0) return tick;
+    return (long long)(t * ticksPerSec());
 }
 
 void endSeek() {
@@ -66,8 +99,7 @@ void endSeek() {
 void seekTo(long long target) {
     auto pl = PlayLayer::get();
     if (!pl) return;
-    long long total = std::max<long long>(jpReplayLastTick(), currentTick());
-    target = std::clamp<long long>(target, 0, total);
+    target = std::max<long long>(target, 0);
     if (g_seekTarget < 0) {
         g_pausedBeforeSeek = g_paused;
         if (auto ch = gdChannel()) {
@@ -139,7 +171,7 @@ public:
             x += w + 5.f;
         }
         // 再生バー
-        float tx = x + 8.f, tw = win.width - tx - 86.f;
+        float tx = x + 8.f, tw = win.width - tx - 116.f; // 右は時間の文字の場所
         m_track = CCLayerColor::create({255, 255, 255, 60}, tw, 5.f);
         m_track->setPosition({tx, y0 + 17.f});
         this->addChild(m_track);
@@ -163,9 +195,9 @@ public:
     }
 
     void seekToX(float x) {
-        float t = std::clamp((x - m_track->getPositionX()) / m_track->getContentSize().width, 0.f, 1.f);
-        long long total = std::max<long long>(jpReplayLastTick(), currentTick());
-        seekTo((long long)(t * total));
+        float f = std::clamp((x - m_track->getPositionX()) / m_track->getContentSize().width, 0.f, 1.f);
+        bool approx = false;
+        seekTo(tickForTime(f * totalTime(approx)));
     }
 
     bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
@@ -180,9 +212,9 @@ public:
             if (!b.rect.containsPoint(p)) continue;
             switch (b.id) {
                 case 0: seekTo(0); break;
-                case 1: seekTo((long long)currentTick() - (long long)(5 * kTicksPerSec)); break;
+                case 1: seekTo(tickForTime(currentTime() - 5.0)); break;
                 case 2: togglePause(); break;
-                case 3: seekTo((long long)currentTick() + (long long)(5 * kTicksPerSec)); break;
+                case 3: seekTo(tickForTime(currentTime() + 5.0)); break;
                 case 4: g_speedIdx = (g_speedIdx + 1) % int(std::size(kSpeeds)); break;
             }
             return true;
@@ -204,10 +236,13 @@ public:
         long long now = currentTick();
         // 飛ばし終わったか
         if (g_seekTarget >= 0 && now >= g_seekTarget) endSeek();
-        long long total = std::max<long long>(jpReplayLastTick(), now);
-        float t = total > 0 ? float(double(now) / double(total)) : 0.f;
+        // 位置と長さは時間で出す（ステップの進み方はレベルによって一定でないため）
+        bool approx = false;
+        double total = totalTime(approx);
+        double nowT = currentTime();
+        float t = total > 0 ? float(nowT / total) : 0.f;
         m_fill->setContentSize({std::max(1.f, m_track->getContentSize().width * std::clamp(t, 0.f, 1.f)), 5.f});
-        m_time->setString(fmt::format("{} / {}", fmtTicks(now), fmtTicks(total)).c_str());
+        m_time->setString(fmt::format("{} / {}{}", fmtSec(nowT), approx ? (jp::flag("translate") ? "約" : "~") : "", fmtSec(total)).c_str());
         m_play->setString(g_seekTarget >= 0 ? ">>" : g_paused ? ">" : "||");
         float sp = kSpeeds[g_speedIdx];
         m_speed->setString(sp < 1.f ? fmt::format("{}x", sp).c_str() : fmt::format("{:.0f}x", sp).c_str());
@@ -252,8 +287,8 @@ $on_mod(Loaded) {
         bool press = data.action == KeyboardInputData::Action::Press;
         switch (data.key) {
             case KEY_Space: if (press) togglePause(); return ListenerResult::Stop;
-            case KEY_Left: seekTo((long long)currentTick() - (long long)(5 * kTicksPerSec)); return ListenerResult::Stop;
-            case KEY_Right: seekTo((long long)currentTick() + (long long)(5 * kTicksPerSec)); return ListenerResult::Stop;
+            case KEY_Left: seekTo(tickForTime(currentTime() - 5.0)); return ListenerResult::Stop;
+            case KEY_Right: seekTo(tickForTime(currentTime() + 5.0)); return ListenerResult::Stop;
             case KEY_Up: if (press) changeSpeed(1); return ListenerResult::Stop;
             case KEY_Down: if (press) changeSpeed(-1); return ListenerResult::Stop;
             default: return ListenerResult::Propagate;

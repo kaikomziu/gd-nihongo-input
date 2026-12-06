@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.50.0",
+	"version": "v0.51.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -321,6 +321,12 @@
 			"default": 5,
 			"min": 1,
 			"max": 60
+		},
+		"editor-worktime": {
+			"type": "bool",
+			"name": "Editor time tracking",
+			"description": "Count how long you work on each level in the editor (only while GD is in front). Shown in the editor pause menu.",
+			"default": true
 		},
 		"editor-clipboard": {
 			"type": "bool",

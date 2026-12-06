@@ -73,3 +73,7 @@ std::vector<JpHomeButton> jpHomeButtons();
 void jpHomeSetHidden(std::string const& menu, std::string const& id, bool hide);
 void jpHomeMove(std::string const& menu, std::string const& id, int dir);
 void jpHomeReset();
+
+// WorkTime.cpp: エディターの作業時間
+std::vector<std::pair<std::string, int64_t>> jpWorkTimeTop(size_t count);
+std::string jpFormatWorkTime(int64_t secs);

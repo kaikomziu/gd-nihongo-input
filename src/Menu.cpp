@@ -153,6 +153,8 @@ ToggleDef const kToggles[] = {
      "エディターに 80,000 個より多く置ける", "Place more than 80,000 objects"},
     {"editor-object-count", Tab::Editor, "編集", "Editing", "オブジェクトの数を表示", "Object count",
      "画面の上に、選んだ数・全部の数・選んだもののグループに入っている数を出す", "Show selected / total / same-group object counts at the top"},
+    {"editor-worktime", Tab::Editor, "保存", "Saving", "作業時間を記録", "Track editor time",
+     "レベルごとにエディターで作った時間を数える（GD が前にあるときだけ）", "Count time spent per level (only while GD is in front)"},
     {"editor-autobackup", Tab::Editor, "保存", "Saving", "自動バックアップ", "Auto backup",
      "決めた分数ごとにレベルを保存。エディターのポーズ画面の「バックアップ」から戻せる", "Back up every few minutes; restore from Backups in the editor pause menu"},
     {"editor-clipboard", Tab::Editor, "編集", "Editing", "コピペ拡張", "Clipboard copy/paste",
@@ -1004,6 +1006,13 @@ protected:
 
     void listEditor() {
         this->listFromTable(Tab::Editor);
+        if (jp::rawFlag("editor-worktime")) {
+            auto top = jpWorkTimeTop(5);
+            if (!top.empty()) {
+                this->section(tr("作業時間が長いレベル", "Most worked-on levels"));
+                for (auto const& [name, secs] : top) this->text(fmt::format("{}   {}", name, jpFormatWorkTime(secs)), 0.5f, {220, 220, 230});
+            }
+        }
         if (jp::rawFlag("editor-autobackup")) {
             this->stepper(tr("バックアップの間隔", "Backup interval"), tr("何分ごとに保存するか（1 レベル 10 個まで残す）", "Minutes between backups (keeps 10 per level)"),
                 ja() ? fmt::format("{} 分", jp::integer("editor-backup-minutes")) : fmt::format("{} min", jp::integer("editor-backup-minutes")), 17);

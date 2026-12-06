@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.45.0",
+	"version": "v0.46.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -97,6 +97,12 @@
 			"description": "Show your game mode and speed (e.g. Ship 2x) in the top left while playing.",
 			"default": false
 		},
+		"show-safe-label": {
+			"type": "bool",
+			"name": "Show \"Not recorded\"",
+			"description": "Show \"Not recorded\" at the top while noclip, speedhack or a replay is used. Never shown in mp4 exports.",
+			"default": true
+		},
 		"show-keys": {
 			"type": "bool",
 			"name": "Show inputs",
@@ -146,6 +152,20 @@
 			"default": 0,
 			"min": 0,
 			"max": 2
+		},
+		"mp4-speed": {
+			"type": "int",
+			"name": "mp4 export speed",
+			"description": "0 = 1x, 1 = 2x, 2 = 4x. Faster records the replay at a higher speed and slows the sound back down.",
+			"default": 1,
+			"min": 0,
+			"max": 2
+		},
+		"mp4-hw": {
+			"type": "bool",
+			"name": "Use GPU encoder",
+			"description": "Use the graphics card's video encoder (NVIDIA / AMD / Intel) for mp4 when available.",
+			"default": true
 		},
 		"lt-hide-overlay": {
 			"type": "bool",

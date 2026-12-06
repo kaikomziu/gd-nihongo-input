@@ -45,6 +45,21 @@ void loadExportSettings() {
     int const crfs[3] = {20, 16, 26}; // ふつう・きれい・軽い
     kCrf = crfs[std::clamp(int(jp::integer("mp4-quality")), 0, 2)];
 }
+
+// 書き出しの速さ（1 / 2 / 4 倍）。倍速で再生して録り、最後に音を元の速さ・高さに戻す
+int g_speed = 1;
+double g_oldInterval = 0.0; // 書き出し前のフレームの間隔（戻す用）
+
+// 使えるエンコーダー（GPU があればそれ。調べた結果を覚える）
+std::string g_encoderName;
+bool g_encoderChecked = false;
+
+std::wstring encoderArgs(std::string const& enc, int crf) {
+    if (enc == "h264_nvenc") return fmt::format(L"-c:v h264_nvenc -preset p2 -rc vbr -cq {} -b:v 0 -pix_fmt yuv420p", crf + 3);
+    if (enc == "h264_amf") return fmt::format(L"-c:v h264_amf -quality speed -rc cqp -qp_i {} -qp_p {} -pix_fmt nv12", crf + 2, crf + 4);
+    if (enc == "h264_qsv") return fmt::format(L"-c:v h264_qsv -preset veryfast -global_quality {} -pix_fmt nv12", crf + 3);
+    return fmt::format(L"-c:v libx264 -preset ultrafast -crf {} -pix_fmt yuv420p", crf);
+}
 constexpr char const* kFfmpegZip = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip";
 
 std::filesystem::path ffmpegDir() {
@@ -267,10 +282,12 @@ void jpExportStart() {
         return;
     }
     loadExportSettings();
+    g_speed = jp::integer("mp4-speed") == 0 ? 1 : jp::integer("mp4-speed") == 2 ? 4 : 2;
     g_videoTmp = std::filesystem::path(g_out).replace_extension(".video.mp4");
     g_audioTmp = std::filesystem::path(g_out).replace_extension(".audio.wav");
-    auto cmd = fmt::format(L"{} -y -loglevel error -f rawvideo -pix_fmt rgba -s {}x{} -r {} -i - -vf vflip -c:v libx264 -preset veryfast -crf {} -pix_fmt yuv420p {}",
-        quote(ffmpeg), kW, kH, kFps, kCrf, quote(g_videoTmp));
+    std::string enc = jp::flag("mp4-hw") ? g_encoderName : std::string();
+    auto cmd = fmt::format(L"{} -y -loglevel error -f rawvideo -pix_fmt rgba -s {}x{} -r {} -i - -vf vflip {} {}",
+        quote(ffmpeg), kW, kH, kFps, encoderArgs(enc, kCrf), quote(g_videoTmp));
     if (!runProc(cmd, true, g_encoder)) {
         g_state = State::Idle;
         notifyMain(tr("ffmpeg を起動できませんでした", "Couldn't start ffmpeg"), NotificationIcon::Error);
@@ -293,8 +310,14 @@ void jpExportStart() {
     g_audioOn = true;
     g_t0 = std::chrono::steady_clock::now();
     g_frames = 0;
+    // 倍速のときは、1 秒あたりの描画も増やす（足りないと同じ画面が続いてカクつく）
+    auto director = CCDirector::sharedDirector();
+    g_oldInterval = director->getAnimationInterval();
+    if (g_speed > 1) director->setAnimationInterval(1.0 / double(kFps * g_speed + 10));
     g_state = State::Recording;
-    Notification::create(tr("mp4 に書き出し中...（終わるまでそのまま見ていてください）", "Exporting to mp4... (keep watching until it ends)"),
+    Notification::create(g_speed > 1
+            ? (ja() ? fmt::format("mp4 に書き出し中...（{} 倍速で録っています）", g_speed) : fmt::format("Exporting to mp4... ({}x speed)", g_speed))
+            : std::string(tr("mp4 に書き出し中...（終わるまでそのまま見ていてください）", "Exporting to mp4... (keep watching until it ends)")),
         NotificationIcon::Loading, 2.5f)->show();
 }
 
@@ -307,6 +330,9 @@ void jpExportFinish(bool completed) {
     if (g_state != State::Recording) return;
     g_state = State::Finishing;
     g_audioOn = false;
+    if (g_speed > 1 && g_oldInterval > 0.0) CCDirector::sharedDirector()->setAnimationInterval(g_oldInterval);
+    int speed = g_speed;
+    g_speed = 1;
     std::vector<float> audio;
     {
         std::lock_guard lock(g_aMutex);
@@ -340,8 +366,10 @@ void jpExportFinish(bool completed) {
         if (videoOk) {
             if (audioOk) {
                 Proc mux;
-                auto cmd = fmt::format(L"{} -y -loglevel error -i {} -i {} -c:v copy -c:a aac -b:a 192k -shortest {}",
-                    quote(ffmpeg), quote(videoTmp), quote(audioTmp), quote(out));
+                // 倍速で録った音は、サンプルの間隔を広げて元の速さ・高さに戻す
+                std::wstring af = speed > 1 ? fmt::format(L"-af asetrate={},aresample={}", rate / speed, rate) : L"";
+                auto cmd = fmt::format(L"{} -y -loglevel error -i {} -i {} -c:v copy {} -c:a aac -b:a 192k -shortest {}",
+                    quote(ffmpeg), quote(videoTmp), quote(audioTmp), af, quote(out));
                 ok = runProc(cmd, false, mux) && waitProc(mux) == 0;
             }
             if (!ok) {
@@ -372,9 +400,39 @@ void jpExportFinish(bool completed) {
 }
 
 // ffmpeg があるか。なければ聞いてからダウンロードし、終わったら then を呼ぶ
+// GPU のエンコーダーが使えるか、短い動画を作って調べる（最初の 1 回だけ）。終わったら then
+void checkEncoder(std::function<void()> then) {
+    if (g_encoderChecked) {
+        then();
+        return;
+    }
+    auto ffmpeg = findFfmpeg();
+    std::thread([ffmpeg, then = std::move(then)]() mutable {
+        std::string found;
+        for (char const* enc : {"h264_nvenc", "h264_amf", "h264_qsv"}) {
+            Proc p;
+            auto cmd = fmt::format(L"{} -hide_banner -loglevel error -f lavfi -i color=c=black:s=320x180:d=0.2 {} -f null -",
+                quote(ffmpeg), encoderArgs(enc, 23));
+            if (runProc(cmd, false, p) && waitProc(p) == 0) {
+                found = enc;
+                break;
+            }
+        }
+        Loader::get()->queueInMainThread([found, then = std::move(then)] {
+            g_encoderName = found;
+            g_encoderChecked = true;
+            log::info("mp4 のエンコーダー: {}", found.empty() ? "libx264（CPU）" : found);
+            then();
+        });
+    }).detach();
+}
+
+// 書き出し中の速さ（スピードハックの処理で、ゲームと音の速さに掛ける）
+float jpExportSpeed() { return g_state == State::Recording ? float(g_speed) : 1.f; }
+
 void jpExportEnsureFfmpeg(std::function<void()> then) {
     if (!findFfmpeg().empty()) {
-        then();
+        checkEncoder(std::move(then));
         return;
     }
     createQuickPopup(tr("ffmpeg が必要です", "ffmpeg needed"),
@@ -434,7 +492,7 @@ void jpExportEnsureFfmpeg(std::function<void()> then) {
                             return;
                         }
                         Notification::create(tr("ffmpeg を用意しました", "ffmpeg is ready"), NotificationIcon::Success, 2.f)->show();
-                        then();
+                        checkEncoder(std::move(then));
                     });
                 }).detach();
             });
@@ -451,7 +509,7 @@ class $modify(ExportEGLView, CCEGLView) {
     void captureFrame() {
         using namespace std::chrono;
         double el = duration<double>(steady_clock::now() - g_t0).count();
-        long long target = (long long)(el * kFps);
+        long long target = (long long)(el * kFps * g_speed); // 倍速なら、そのぶんゲームの時間が進んでいる
         if (target <= g_frames) return; // 60fps より速いぶんは間引く
         int copies = int(std::min<long long>(target - g_frames, 10));
         g_frames += copies;

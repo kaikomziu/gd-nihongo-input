@@ -110,7 +110,8 @@ void startVoice() {
             return;
         }
     }
-    engine->m_system->playSound(g_voice, nullptr, false, &g_voiceCh);
+    // GD の音と同じグループで鳴らす（スピードハックや mp4 の倍速の速さ・高さに合わせる）
+    engine->m_system->playSound(g_voice, engine->m_globalChannel, false, &g_voiceCh);
     if (g_voiceCh) g_voiceCh->setVolume(float(std::clamp(jp::num("replay-mic-volume"), 0.0, 2.0)));
 }
 

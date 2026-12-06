@@ -43,9 +43,11 @@ bool jpSpeedhackActive() {
     return std::abs(speedValue() - 1.f) > 0.001f;
 }
 
+float jpExportSpeed(); // VideoExport.cpp: mp4 の書き出し中の倍速
+
 class $modify(EXScheduler, CCScheduler) {
     void update(float dt) {
-        float speed = speedValue();
+        float speed = speedValue() * jpExportSpeed();
         applyPitch(speed);
         CCScheduler::update(dt * speed);
     }

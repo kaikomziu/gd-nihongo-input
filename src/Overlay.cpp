@@ -16,6 +16,7 @@ using namespace geode::prelude;
 // スピードハックが効いているか（Extras.cpp）・リプレイを再生中か（Replay.cpp）
 bool jpSpeedhackActive();
 bool jpReplayPlaying();
+bool jpExportActive(); // VideoExport.cpp: mp4 に書き出し中か
 
 namespace {
 
@@ -123,7 +124,8 @@ public:
     void refresh() {
         m_fps->setVisible(setting("show-fps"));
         m_keys->setVisible(setting("show-keys"));
-        m_safe->setVisible(setting("noclip") || jpSpeedhackActive() || jpReplayPlaying());
+        // 「記録されません」: 設定で消せる。mp4 の書き出し中は、見た人が誤解しないよう出さない
+        m_safe->setVisible(setting("show-safe-label") && !jpExportActive() && (setting("noclip") || jpSpeedhackActive() || jpReplayPlaying()));
         if (m_keys->isVisible()) this->layoutKeys();
         m_mode->setVisible(setting("show-mode"));
         auto win = CCDirector::sharedDirector()->getWinSize();

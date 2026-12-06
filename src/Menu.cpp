@@ -104,6 +104,8 @@ ToggleDef const kToggles[] = {
      "プレイ中、左上に FPS を表示する", "Show the frame rate in the top left"},
     {"show-mode", Tab::Play, "表示", "Display", "ゲームモードと速さを表示", "Show game mode",
      "左上に「シップ  2x  ミニ」のように今の状態を出す（デュアルは 2 人分）", "Show e.g. \"Ship 2x Mini\" in the top left (both players in dual)"},
+    {"show-safe-label", Tab::Play, "表示", "Display", "「記録されません」を表示", "Show \"Not recorded\"",
+     "Noclip・スピードハック・リプレイ中に上に出す（mp4 には出さない）", "Shown during noclip / speedhack / replays (never in mp4)"},
     {"show-keys", Tab::Play, "表示", "Display", "押しているキーを表示", "Show inputs",
      "ジャンプ（プラットフォーマーは ←・→ も）を押すと光る。2P は 2 段", "Lights up jump (and left / right in platformer). 2 rows in 2P"},
     {"keys-cps", Tab::Play, "表示", "Display", "CPS とクリック数", "Clicks per second",
@@ -979,6 +981,11 @@ protected:
                 jp::integer("mp4-fps") == 1 ? "30" : "60", 15);
             int qi = std::clamp(int(jp::integer("mp4-quality")), 0, 2);
             this->stepper(tr("画質", "Quality"), tr("「軽い」はファイルが小さい", "\"Small\" makes smaller files"), tr(q[qi][0], q[qi][1]), 16);
+            char const* sp[3] = {"1x", "2x", "4x"};
+            this->stepper(tr("書き出しの速さ", "Export speed"), tr("倍速で録って音を戻す（4x は音が少しこもる）", "Records faster, then slows the sound back (4x sounds a bit muffled)"),
+                sp[std::clamp(int(jp::integer("mp4-speed")), 0, 2)], 18);
+            this->toggle(ToggleDef{"mp4-hw", Tab::Practice, "", "", "GPU で動画を作る", "Use GPU encoder",
+                "NVIDIA・AMD・Intel のエンコーダーがあれば使う（速くて軽い）", "Use the graphics card's encoder when available (faster)"});
         }
         if (jp::rawFlag("save-replays") && jp::rawFlag("replay-mic")) {
             this->stepper(tr("リプレイの声の大きさ", "Replay voice volume"), tr("0.00〜2.00（再生するとき）", "0.00 - 2.00 (when playing back)"),
@@ -1706,6 +1713,12 @@ protected:
         if (tag / 2 == 17) {
             int64_t v = std::clamp<int64_t>(jp::integer("editor-backup-minutes") + dir, 1, 60);
             mod->setSettingValue<int64_t>("editor-backup-minutes", v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 == 18) {
+            int v = (int(jp::integer("mp4-speed")) + dir + 3) % 3;
+            mod->setSettingValue<int64_t>("mp4-speed", v);
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }

@@ -32,7 +32,19 @@ namespace {
 bool ja() { return jp::flag("translate"); }
 char const* tr(char const* jaText, char const* enText) { return ja() ? jaText : enText; }
 
-constexpr int kW = 1280, kH = 720, kFps = 60;
+// 書き出しの大きさ・fps・画質（設定 mp4-res / mp4-fps / mp4-quality。書き出しを始めるときに決める）
+int kW = 1280, kH = 720, kFps = 60, kCrf = 20;
+int g_fboW = 0, g_fboH = 0; // 今ある縮小先の大きさ
+
+void loadExportSettings() {
+    int res = std::clamp(int(jp::integer("mp4-res")), 0, 2);
+    int const sizes[3][2] = {{1280, 720}, {1920, 1080}, {854, 480}};
+    kW = sizes[res][0];
+    kH = sizes[res][1];
+    kFps = jp::integer("mp4-fps") == 1 ? 30 : 60;
+    int const crfs[3] = {20, 16, 26}; // ふつう・きれい・軽い
+    kCrf = crfs[std::clamp(int(jp::integer("mp4-quality")), 0, 2)];
+}
 constexpr char const* kFfmpegZip = "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip";
 
 std::filesystem::path ffmpegDir() {
@@ -254,10 +266,11 @@ void jpExportStart() {
         g_state = State::Idle;
         return;
     }
+    loadExportSettings();
     g_videoTmp = std::filesystem::path(g_out).replace_extension(".video.mp4");
     g_audioTmp = std::filesystem::path(g_out).replace_extension(".audio.wav");
-    auto cmd = fmt::format(L"{} -y -loglevel error -f rawvideo -pix_fmt rgba -s {}x{} -r {} -i - -vf vflip -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p {}",
-        quote(ffmpeg), kW, kH, kFps, quote(g_videoTmp));
+    auto cmd = fmt::format(L"{} -y -loglevel error -f rawvideo -pix_fmt rgba -s {}x{} -r {} -i - -vf vflip -c:v libx264 -preset veryfast -crf {} -pix_fmt yuv420p {}",
+        quote(ffmpeg), kW, kH, kFps, kCrf, quote(g_videoTmp));
     if (!runProc(cmd, true, g_encoder)) {
         g_state = State::Idle;
         notifyMain(tr("ffmpeg を起動できませんでした", "Couldn't start ffmpeg"), NotificationIcon::Error);
@@ -443,7 +456,15 @@ class $modify(ExportEGLView, CCEGLView) {
         int copies = int(std::min<long long>(target - g_frames, 10));
         g_frames += copies;
 
+        if (g_fbo && (g_fboW != kW || g_fboH != kH)) {
+            // 大きさが変わったら作り直す
+            glDeleteFramebuffers(1, &g_fbo);
+            glDeleteTextures(1, &g_tex);
+            g_fbo = g_tex = 0;
+        }
         if (!g_fbo) {
+            g_fboW = kW;
+            g_fboH = kH;
             glGenTextures(1, &g_tex);
             glBindTexture(GL_TEXTURE_2D, g_tex);
             glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kW, kH, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);

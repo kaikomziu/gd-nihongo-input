@@ -794,6 +794,18 @@ protected:
 
     void listPractice() {
         this->listFromTable(Tab::Practice);
+        // mp4 の書き出し（レベル画面の「リプレイ」の mp4 ボタン）
+        this->section(tr("mp4 の書き出し", "mp4 export"));
+        {
+            char const* res[3] = {"720p", "1080p", "480p"};
+            char const* q[3][2] = {{"ふつう", "Normal"}, {"きれい", "High"}, {"軽い", "Small"}};
+            this->stepper(tr("解像度", "Resolution"), tr("1080p はきれいだが重い", "1080p looks better but is heavier"),
+                res[std::clamp(int(jp::integer("mp4-res")), 0, 2)], 14);
+            this->stepper(tr("fps", "Frame rate"), tr("30 にすると軽くなる", "30 is lighter"),
+                jp::integer("mp4-fps") == 1 ? "30" : "60", 15);
+            int qi = std::clamp(int(jp::integer("mp4-quality")), 0, 2);
+            this->stepper(tr("画質", "Quality"), tr("「軽い」はファイルが小さい", "\"Small\" makes smaller files"), tr(q[qi][0], q[qi][1]), 16);
+        }
         if (jp::rawFlag("save-replays") && jp::rawFlag("replay-mic")) {
             this->stepper(tr("リプレイの声の大きさ", "Replay voice volume"), tr("0.00〜2.00（再生するとき）", "0.00 - 2.00 (when playing back)"),
                 fmt::format("{:.2f}", jp::num("replay-mic-volume")), 13);
@@ -1420,6 +1432,14 @@ protected:
             int v = int(jp::integer(key)) + dir;
             if (v > hi) v = lo;
             if (v < lo) v = hi;
+            mod->setSettingValue<int64_t>(key, v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 >= 14 && tag / 2 <= 16) {
+            char const* key = tag / 2 == 14 ? "mp4-res" : tag / 2 == 15 ? "mp4-fps" : "mp4-quality";
+            int n = tag / 2 == 15 ? 2 : 3;
+            int v = (int(jp::integer(key)) + dir + n) % n;
             mod->setSettingValue<int64_t>(key, v);
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;

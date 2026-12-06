@@ -135,6 +135,8 @@ ToggleDef const kToggles[] = {
     {"auto-screenshot", Tab::Play, "スクリーンショット", "Screenshots", "クリア時に自動スクショ", "Auto screenshot on clear",
      "クリアした瞬間の画面を PNG で保存する", "Save a PNG when you beat a level"},
 
+    {"timing-judge", Tab::Practice, "リプレイ", "Replays", "早い・遅いの判定", "Early / late judge",
+     "自分のクリアのリプレイを手本に、ジャンプが何 ms 早い・遅いかを出す", "Shows how many ms early/late your jumps are vs. your clear replay"},
     {"save-replays", Tab::Practice, "リプレイ", "Replays", "クリアのリプレイを保存", "Save clear replays",
      "0% から通常クリアしたら入力を保存。レベル画面の「リプレイ」で再生", "Save your inputs on a clear; play from the level page"},
     {"replay-mic", Tab::Practice, "リプレイ", "Replays", "マイクの音も入れる", "Record microphone too",

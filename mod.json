@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.46.0",
+	"version": "v0.47.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -107,6 +107,12 @@
 			"type": "bool",
 			"name": "Show inputs",
 			"description": "Show which buttons (left, jump, right) you are pressing.",
+			"default": false
+		},
+		"timing-judge": {
+			"type": "bool",
+			"name": "Early / late judge",
+			"description": "Compare your jumps with your newest clear replay and show EARLY / LATE in ms.",
 			"default": false
 		},
 		"replay-mic": {

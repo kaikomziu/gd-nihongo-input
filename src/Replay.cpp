@@ -282,6 +282,18 @@ public:
 
 } // namespace
 
+// 手本にするリプレイ（そのレベルのいちばん新しいもの）の、P1 がジャンプを押したステップの一覧
+std::vector<unsigned> jpReferencePresses(GJGameLevel* level) {
+    std::vector<unsigned> out;
+    if (!level) return out;
+    auto list = replaysFor(level);
+    if (list.empty()) return out;
+    for (auto const& in : list.front().inputs) {
+        if (in.down && in.button == 1 && in.p1) out.push_back(in.tick);
+    }
+    return out;
+}
+
 // リプレイを再生中か（記録しない判定・表示で使う）
 bool jpReplayPlaying() { return g_playing; }
 

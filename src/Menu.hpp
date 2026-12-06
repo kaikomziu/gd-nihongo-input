@@ -51,6 +51,7 @@ struct JpOverlapRow {
     std::string key;
     int eclipse;
     int qol;
+    int toasty;
 };
 std::vector<JpOverlapRow> jpOverlapRows();
 

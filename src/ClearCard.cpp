@@ -48,6 +48,30 @@ SimplePlayer* playerIcon() {
     return icon;
 }
 
+// Level Thumbnails が保存しているそのレベルの画像（なければ空）。いちばん大きい（画質の高い）ものを選ぶ
+std::filesystem::path ltThumbnail(GJGameLevel* level) {
+    auto lt = Loader::get()->getLoadedMod("cdc.level_thumbnails");
+    // webp を読むには ImagePlus が要る
+    if (!lt || !Loader::get()->getLoadedMod("prevter.imageplus") || level->m_levelID.value() <= 0) return {};
+    std::error_code ec;
+    auto dir = std::filesystem::path(lt->getSaveDir().native()) / "cache";
+    auto prefix = fmt::format("{}-", level->m_levelID.value());
+    std::filesystem::path best;
+    uintmax_t bestSize = 0;
+    for (auto const& sub : std::filesystem::directory_iterator(dir, ec)) {
+        if (!sub.is_directory(ec)) continue;
+        for (auto const& f : std::filesystem::directory_iterator(sub.path(), ec)) {
+            if (!f.path().filename().string().starts_with(prefix)) continue;
+            auto size = f.file_size(ec);
+            if (size > bestSize) {
+                bestSize = size;
+                best = f.path();
+            }
+        }
+    }
+    return best;
+}
+
 // カードを見せる
 class CardPopup : public Popup {
     Ref<CCRenderTexture> m_rt;
@@ -111,10 +135,24 @@ std::pair<Ref<CCRenderTexture>, std::filesystem::path> makeCard(PlayLayer* pl) {
     // 2. カードを組み立てる
     auto card = CCNode::create();
     card->setContentSize(win);
-    auto bg = CCSprite::createWithTexture(bgRt->getSprite()->getTexture());
-    bg->setFlipY(true);
-    bg->setPosition(win / 2);
-    bg->setScale(win.width / bg->getContentSize().width);
+    CCSprite* bg = nullptr;
+    // Level Thumbnails の画像があれば、それを背景にする（設定）
+    if (jp::flag("lt-card-bg")) {
+        if (auto thumb = ltThumbnail(level); !thumb.empty()) {
+            bg = CCSprite::create(thumb.string().c_str());
+            if (bg) {
+                auto cs = bg->getContentSize();
+                bg->setScale(std::max(win.width / cs.width, win.height / cs.height)); // 画面を覆う大きさ
+                bg->setPosition(win / 2);
+            }
+        }
+    }
+    if (!bg) {
+        bg = CCSprite::createWithTexture(bgRt->getSprite()->getTexture());
+        bg->setFlipY(true);
+        bg->setPosition(win / 2);
+        bg->setScale(win.width / bg->getContentSize().width);
+    }
     card->addChild(bg);
     auto shade = CCLayerColor::create({0, 0, 0, 150}, win.width, win.height);
     card->addChild(shade);

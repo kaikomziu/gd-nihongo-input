@@ -7,6 +7,9 @@
 #include <Geode/modify/PlayLayer.hpp>
 
 #include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <map>
 
 #include "Cfg.hpp"
 
@@ -65,6 +68,84 @@ void record(GJGameLevel* level, int percent) {
     saveDays(level, days);
 }
 
+// ---------- Death Tracker（elohmrow.death_tracker）の記録 ----------
+// Death Tracker の levels\<レベルID>\general.dt にある {"deaths": {"％": 回数}} を読む（オンラインのレベルだけ）
+std::map<int, int> deathTrackerDeaths(GJGameLevel* level) {
+    std::map<int, int> out;
+    auto dt = Loader::get()->getLoadedMod("elohmrow.death_tracker");
+    if (!dt || !level || level->m_levelID.value() <= 0 || level->m_levelType == GJLevelType::Main) return out;
+    auto file = std::filesystem::path(dt->getSaveDir().native()) / "levels" / std::to_string(level->m_levelID.value()) / "general.dt";
+    std::ifstream in(file, std::ios::binary);
+    if (!in) return out;
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    auto json = matjson::parse(text);
+    if (!json) return out;
+    auto deaths = json.unwrap()["deaths"];
+    if (!deaths.isObject()) return out;
+    for (auto const& [k, v] : deaths) {
+        int pct = std::atoi(k.c_str());
+        int n = int(v.asInt().unwrapOr(0));
+        if (pct >= 0 && pct <= 100 && n > 0) out[pct] += n;
+    }
+    return out;
+}
+
+class DeathTrackerPopup : public Popup {
+    bool init(GJGameLevel* level, std::map<int, int> const& deaths) {
+        if (!Popup::init(400.f, 230.f, "GJ_square05.png")) return false;
+        auto size = m_mainLayer->getContentSize();
+        auto title = CCLabelBMFont::create(tr("Death Tracker の記録", "Death Tracker data"), "goldFont.fnt");
+        title->setScale(0.6f);
+        title->setPosition({size.width / 2, size.height - 18.f});
+        m_mainLayer->addChild(title);
+        int maxN = 1, total = 0, worst = 0, worstN = 0;
+        for (auto const& [p, n] : deaths) {
+            maxN = std::max(maxN, n);
+            total += n;
+            if (n > worstN) { worstN = n; worst = p; }
+        }
+        // ％ごとの棒（0〜100%）
+        float gx = 20.f, gy = 44.f, gw = size.width - 40.f, gh = size.height - 100.f;
+        auto draw = CCDrawNode::create();
+        m_mainLayer->addChild(draw);
+        draw->drawSegment({gx, gy}, {gx + gw, gy}, 0.5f, {1, 1, 1, 0.35f});
+        float bw = gw / 101.f;
+        for (auto const& [p, n] : deaths) {
+            float x = gx + bw * p;
+            float h = gh * float(n) / float(maxN);
+            CCPoint verts[4] = {{x, gy}, {x + bw * 0.8f, gy}, {x + bw * 0.8f, gy + h}, {x, gy + h}};
+            bool isWorst = p == worst;
+            ccColor4F c = isWorst ? ccColor4F{1.f, 0.4f, 0.4f, 1.f} : ccColor4F{1.f, 0.47f, 0.67f, 0.9f};
+            draw->drawPolygon(verts, 4, c, 0.f, c);
+        }
+        for (int p = 0; p <= 100; p += 25) {
+            auto l = CCLabelBMFont::create(fmt::format("{}%", p).c_str(), "chatFont.fnt");
+            l->setScale(0.4f);
+            l->setColor({170, 170, 185});
+            l->setPosition({gx + bw * p, gy - 9.f});
+            m_mainLayer->addChild(l);
+        }
+        auto summary = ja() ? fmt::format("合計 {} 回  ／  いちばん多いのは {}%（{} 回）", total, worst, worstN)
+                            : fmt::format("{} deaths  /  most at {}% ({})", total, worst, worstN);
+        auto sl = CCLabelBMFont::create(summary.c_str(), "chatFont.fnt");
+        sl->setScale(0.5f);
+        sl->setPosition({size.width / 2, 18.f});
+        m_mainLayer->addChild(sl);
+        return true;
+    }
+
+public:
+    static DeathTrackerPopup* create(GJGameLevel* level, std::map<int, int> const& deaths) {
+        auto ret = new DeathTrackerPopup();
+        if (ret->init(level, deaths)) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
+
 bool g_countThis = false; // この挑戦を日記に数えるか（0% からのノーマルモード）
 
 // ---------- グラフ ----------
@@ -84,6 +165,18 @@ class DiaryPopup : public Popup {
         sub->setColor({170, 170, 185});
         sub->setPosition({size.width / 2, size.height - 34.f});
         m_mainLayer->addChild(sub);
+
+        // Death Tracker が入っていて記録があれば、そのグラフを開くボタン（右上）
+        if (!deathTrackerDeaths(level).empty()) {
+            auto menu = CCMenu::create();
+            menu->setPosition({0, 0});
+            m_mainLayer->addChild(menu, 5);
+            auto spr = ButtonSprite::create("Death Tracker", "bigFont.fnt", "GJ_button_04.png", 0.6f);
+            spr->setScale(0.38f);
+            auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(DiaryPopup::onDeathTracker));
+            btn->setPosition({size.width - 56.f, size.height - 18.f});
+            menu->addChild(btn);
+        }
 
         auto days = loadDays(level);
         if (days.empty()) {
@@ -148,6 +241,12 @@ class DiaryPopup : public Popup {
         sl->setPosition({size.width / 2, 18.f});
         m_mainLayer->addChild(sl);
         return true;
+    }
+
+    void onDeathTracker(CCObject*) {
+        auto deaths = deathTrackerDeaths(m_level);
+        if (deaths.empty()) return;
+        if (auto p = DeathTrackerPopup::create(m_level, deaths)) p->show();
     }
 
 public:

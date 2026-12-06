@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.53.0",
+	"version": "v0.54.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -183,6 +183,18 @@
 			"type": "bool",
 			"name": "No cheats in Globed",
 			"description": "Turn off noclip and speedhack while playing online with Globed.",
+			"default": true
+		},
+		"lt-card-bg": {
+			"type": "bool",
+			"name": "Thumbnail as clear card background",
+			"description": "Use the Level Thumbnails image (needs ImagePlus) as the clear card background when it's saved.",
+			"default": true
+		},
+		"globed-discord": {
+			"type": "bool",
+			"name": "Show Globed in Discord status",
+			"description": "Add \"online (Globed)\" to the Discord status while playing with Globed.",
 			"default": true
 		},
 		"gddl-card": {

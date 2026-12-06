@@ -29,11 +29,12 @@ struct Overlap {
     char const* key;     // この MOD の設定名
     char const* eclipse; // Eclipse の設定名（なければ nullptr）
     char const* qol;     // QOLMod の機能名（なければ nullptr）
+    char const* toasty = nullptr; // ToastyReplay の保存値の名前（なければ nullptr）
 };
 
 Overlap const kOverlaps[] = {
-    {"noclip", "player.noclip", "noclip"},
-    {"speedhack", "global.speedhack.toggle", "speedhack/enabled"},
+    {"noclip", "player.noclip", "noclip", "noclip"},
+    {"speedhack", "global.speedhack.toggle", "speedhack/enabled", "speedhack"},
     {"show-hitboxes", "level.showhitboxes", "show-hitboxes"},
     {"accurate-percent", "level.accuratepercentage", "accurate-percentage"},
     {"instant-respawn", "player.respawndelay.toggle", "custom-respawn-time"},
@@ -61,6 +62,15 @@ int eclipseState(Overlap const& o) {
     return eclipse::config::get<bool>(o.eclipse, false) ? 1 : 0;
 }
 
+constexpr char const* kToasty = "toastexgd.toastyreplay-lite";
+
+int toastyState(Overlap const& o) {
+    if (!o.toasty) return -1;
+    auto t = Loader::get()->getLoadedMod(kToasty);
+    if (!t) return -1;
+    return t->getSavedValue<bool>(o.toasty, false) ? 1 : 0;
+}
+
 int qolState(Overlap const& o) {
     if (!o.qol) return -1;
     auto qol = Loader::get()->getLoadedMod(kQol);
@@ -85,7 +95,7 @@ bool jpOtherModHas(std::string_view key) {
     auto& c = g_cache[o->key];
     if (c.at == 0 || now - c.at > 500) {
         c.at = now;
-        c.on = eclipseState(*o) == 1 || qolState(*o) == 1;
+        c.on = eclipseState(*o) == 1 || qolState(*o) == 1 || toastyState(*o) == 1;
     }
     return c.on;
 }
@@ -93,7 +103,7 @@ bool jpOtherModHas(std::string_view key) {
 // メニューの表示用: かぶる機能ごとの状態
 std::vector<JpOverlapRow> jpOverlapRows() {
     std::vector<JpOverlapRow> rows;
-    for (auto const& o : kOverlaps) rows.push_back({o.key, eclipseState(o), qolState(o)});
+    for (auto const& o : kOverlaps) rows.push_back({o.key, eclipseState(o), qolState(o), toastyState(o)});
     return rows;
 }
 

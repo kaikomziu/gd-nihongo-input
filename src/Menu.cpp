@@ -200,11 +200,13 @@ LinkMod const kLinkMods[] = {
     {"thesillydoggo.qolmod", "QOLMod", "チート・便利機能のメニュー", "Hack / utility menu"},
     {"dankmeme.globed2", "Globed", "みんなで同じレベルを遊べるオンライン MOD", "Play levels online together"},
     {"b1rtek.gddlintegration", "GDDL", "デーモンの難しさ（Tier）を表示する MOD", "Shows demon difficulty tiers"},
+    {"toastexgd.toastyreplay-lite", "ToastyReplay", "マクロ・Noclip・スピードハックの MOD", "Macro / noclip / speedhack mod"},
+    {"elohmrow.death_tracker", "Death Tracker", "％ごとの死亡回数を記録する MOD", "Tracks deaths per percent"},
 };
 
 // 「ほかの MOD 優先」のチェック項目（連携タブの全般に出す）
 ToggleDef const kDeferToggle{"defer-other-mods", Tab::Link, "", "", "ほかの MOD で ON の機能は動かさない", "Let other mods win",
-    "Eclipse・QOLMod で同じ機能が ON なら、この MOD の側は止める", "If Eclipse or QOLMod already has the same feature on, this mod's version stays off"};
+    "Eclipse・QOLMod・ToastyReplay で同じ機能が ON なら、この MOD の側は止める", "If Eclipse or QOLMod already has the same feature on, this mod's version stays off"};
 
 // 設定名から、メニューでの名前を探す
 std::string toggleName(std::string_view key) {
@@ -1180,12 +1182,14 @@ protected:
         if (id == "cdc.level_thumbnails") this->listLinkLevelThumbnails();
         else if (id == "eclipse.eclipse-menu") {
             this->listLinkEclipseLabels();
-            this->listLinkOverlaps(true);
+            this->listLinkOverlaps(0);
         }
         else if (id == "dankmeme.globed2") {
             this->section("Globed");
             this->toggle(ToggleDef{"globed-no-cheats", Tab::Link, "", "", "Globed 中はチート系を止める", "No cheats in Globed",
                 "オンラインで遊んでいるあいだは Noclip・スピードハックを止める", "Turn off noclip and speedhack while playing online"});
+            this->toggle(ToggleDef{"globed-discord", Tab::Link, "", "", "Discord に「Globed でオンライン」", "Globed in Discord status",
+                "Discord のステータスに、Globed で遊んでいることを書き添える", "Adds \"online (Globed)\" to your Discord status"});
         }
         else if (id == "b1rtek.gddlintegration") {
             this->section("GDDL");
@@ -1194,7 +1198,13 @@ protected:
             this->text(tr("Tier は GDDL Integration が保存している一覧から読みます（GDDL の一覧を一度開くと増えます）",
                           "Tiers come from GDDL Integration's saved list (open its list once to fill it)"), 0.42f, kSubText);
         }
-        else if (id == "thesillydoggo.qolmod") this->listLinkOverlaps(false);
+        else if (id == "thesillydoggo.qolmod") this->listLinkOverlaps(1);
+        else if (id == "toastexgd.toastyreplay-lite") this->listLinkOverlaps(2);
+        else if (id == "elohmrow.death_tracker") {
+            this->section("Death Tracker");
+            this->text(tr("レベル画面の K++ ツールの「成長日記」の右上に「Death Tracker」ボタンが出ます。\nDeath Tracker が記録した％ごとの死亡回数を、棒グラフで見られます（いちばん多い％は赤）",
+                          "A \"Death Tracker\" button appears in K++ tools > Diary.\nIt shows Death Tracker's deaths per percent as a bar chart (the worst % in red)"), 0.45f, {220, 220, 230});
+        }
     }
 
     // 全般: ほかの MOD 優先の設定と、いまかぶっている機能
@@ -1204,8 +1214,11 @@ protected:
         bool defer = jp::rawFlag("defer-other-mods");
         int shown = 0;
         for (auto const& r : jpOverlapRows()) {
-            if (r.eclipse != 1 && r.qol != 1) continue;
-            std::string by = r.eclipse == 1 && r.qol == 1 ? "Eclipse・QOLMod" : r.eclipse == 1 ? "Eclipse" : "QOLMod";
+            if (r.eclipse != 1 && r.qol != 1 && r.toasty != 1) continue;
+            std::string by;
+            for (auto [st, name] : {std::pair{r.eclipse, "Eclipse"}, std::pair{r.qol, "QOLMod"}, std::pair{r.toasty, "ToastyReplay"}}) {
+                if (st == 1) by += (by.empty() ? "" : "・") + std::string(name);
+            }
             bool mine = jp::rawFlag(r.key);
             std::string state = !mine ? std::string(tr("こちらは OFF", "off here"))
                               : defer ? std::string(tr("こちらは止めています", "stopped here"))
@@ -1241,12 +1254,13 @@ protected:
     }
 
     // Eclipse・QOLMod: かぶる機能と、その MOD での ON/OFF
-    void listLinkOverlaps(bool eclipse) {
-        char const* name = eclipse ? "Eclipse" : "QOLMod";
+    // which: 0 = Eclipse, 1 = QOLMod, 2 = ToastyReplay
+    void listLinkOverlaps(int which) {
+        char const* name = which == 0 ? "Eclipse" : which == 1 ? "QOLMod" : "ToastyReplay";
         this->section(ja() ? fmt::format("{} とかぶる機能", name).c_str() : fmt::format("Features shared with {}", name).c_str());
         bool defer = jp::rawFlag("defer-other-mods");
         for (auto const& r : jpOverlapRows()) {
-            int st = eclipse ? r.eclipse : r.qol;
+            int st = which == 0 ? r.eclipse : which == 1 ? r.qol : r.toasty;
             if (st < 0) continue;
             bool mine = jp::rawFlag(r.key);
             std::string here = !mine ? std::string(tr("OFF", "off")) : (st == 1 && defer) ? std::string(tr("止めています", "stopped")) : std::string(tr("ON", "on"));
@@ -1292,6 +1306,9 @@ protected:
             {tr("Level Thumbnails の設定を開く", "Open its settings"), menu_selector(KaruwakaMenu::onLtSettings)},
             {tr("キャッシュを消す", "Clear cache"), menu_selector(KaruwakaMenu::onLtClearCache)},
         });
+        this->section(tr("クリアの記念カード", "Clear card"));
+        this->toggle(ToggleDef{"lt-card-bg", Tab::Link, "", "", "サムネイルをカードの背景に", "Thumbnail as card background",
+            "そのレベルの画像を保存していれば、記念カードの背景にする（ImagePlus が必要）", "Use the saved level image as the clear card background (needs ImagePlus)"});
         this->text(tr("撮影ボタンは、ダウンロードしたオンラインのレベルのポーズ画面にだけ出ます（自分のエディターのレベルや公式レベルには出ません）",
                       "The button only appears in the pause menu of downloaded online levels (not your own or official levels)"), 0.45f, kSubText);
     }

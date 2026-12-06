@@ -20,6 +20,8 @@
 
 using namespace geode::prelude;
 
+bool jpGlobedActive(); // ModLinks.cpp
+
 namespace {
 
 bool ja() { return jp::flag("translate"); }
@@ -189,6 +191,8 @@ void PresenceTicker::update(float dt) {
     std::string state;
     if (pl->m_isPlatformer) state = ja() ? "プレイ中（プラットフォーマー）" : "Playing (platformer)";
     else state = fmt::format("{}{}%", pl->m_isPracticeMode ? (ja() ? "練習 " : "Practice ") : "", int(pl->getCurrentPercent()));
+    // Globed でオンラインのときは書き添える
+    if (jp::flag("globed-discord") && jpGlobedActive()) state += ja() ? "  ・Globed でオンライン" : "  - online (Globed)";
     setPresence(levelDetails(pl->m_level), state, false);
 }
 

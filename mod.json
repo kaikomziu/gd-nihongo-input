@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.39.0",
+	"version": "v0.40.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -263,6 +263,12 @@
 			"type": "bool",
 			"name": "Editor: no object limit",
 			"description": "Place more than 80,000 objects in the editor.",
+			"default": false
+		},
+		"editor-object-count": {
+			"type": "bool",
+			"name": "Object count",
+			"description": "Show the number of selected objects, all objects and objects in the selected group in the editor.",
 			"default": false
 		},
 		"editor-clipboard": {

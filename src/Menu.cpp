@@ -145,6 +145,8 @@ ToggleDef const kToggles[] = {
      "エディターで 10 倍より大きくズームできる", "Zoom in past 10x in the editor"},
     {"editor-object-unlimited", Tab::Editor, "編集", "Editing", "オブジェクト制限解除", "No object limit",
      "エディターに 80,000 個より多く置ける", "Place more than 80,000 objects"},
+    {"editor-object-count", Tab::Editor, "編集", "Editing", "オブジェクトの数を表示", "Object count",
+     "画面の上に、選んだ数・全部の数・選んだもののグループに入っている数を出す", "Show selected / total / same-group object counts at the top"},
     {"editor-clipboard", Tab::Editor, "編集", "Editing", "コピペ拡張", "Clipboard copy/paste",
      "Ctrl+Shift+C / V で PC のクリップボード経由でコピペ", "Ctrl+Shift+C / V through the PC clipboard"},
 

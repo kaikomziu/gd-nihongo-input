@@ -132,6 +132,8 @@ ToggleDef const kToggles[] = {
     {"smart-startpos", Tab::Practice, "開始位置", "Start position", "スマート開始位置", "Smart StartPos",
      "ゲームモード・速さ・重力などを手前のポータルに合わせる", "Match gamemode, speed, gravity to the portals"},
 
+    {"clear-card", Tab::Play, "スクリーンショット", "Screenshots", "クリアの記念カード", "Clear card",
+     "クリアしたら、レベル名・挑戦回数・時間・アイコン入りの画像を作る", "Make an image with the level, attempts, time and your icon on a clear"},
     {"auto-screenshot", Tab::Play, "スクリーンショット", "Screenshots", "クリア時に自動スクショ", "Auto screenshot on clear",
      "クリアした瞬間の画面を PNG で保存する", "Save a PNG when you beat a level"},
 

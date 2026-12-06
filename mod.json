@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.49.0",
+	"version": "v0.50.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -265,6 +265,12 @@
 			"name": "Auto song download",
 			"description": "Automatically download the song and SFX when you open a level page.",
 			"default": true
+		},
+		"clear-card": {
+			"type": "bool",
+			"name": "Clear card",
+			"description": "When you beat a level in normal mode, make an image card with the level, attempts, jumps, time, date and your icon.",
+			"default": false
 		},
 		"auto-screenshot": {
 			"type": "bool",

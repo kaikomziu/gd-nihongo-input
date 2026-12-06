@@ -247,6 +247,8 @@ std::vector<MenuKey> const& keyList() {
             {"F7", KEY_F7}, {"F8", KEY_F8}, {"F9", KEY_F9}, {"F10", KEY_F10}, {"F11", KEY_F11}, {"F12", KEY_F12},
             {"Insert", KEY_Insert}, {"Home", KEY_Home}, {"End", KEY_End}, {"PageUp", KEY_PageUp}, {"PageDown", KEY_PageDown},
         };
+        for (auto const& k : std::vector<MenuKey>{{"Left", KEY_Left}, {"Right", KEY_Right}, {"Up", KEY_Up}, {"Down", KEY_Down},
+                                                   {"Space", KEY_Space}, {"Shift", KEY_Shift}}) v.push_back(k);
         for (int c = 'A'; c <= 'Z'; ++c) v.push_back({std::string(1, char(c)), enumKeyCodes(KEY_A + (c - 'A'))});
         for (int c = '0'; c <= '9'; ++c) v.push_back({std::string(1, char(c)), enumKeyCodes(KEY_Zero + (c - '0'))});
         return v;
@@ -269,6 +271,9 @@ KeyDef const kKeyDefs[] = {
     {"memo-key", "M", "エディターのメモ", "Editor notes", "エディターで Ctrl+Shift と一緒に押す", "Press with Ctrl+Shift in the editor"},
     {"clip-copy-key", "C", "PC へコピー", "Copy to PC", "エディターで Ctrl+Shift と一緒に押す", "Press with Ctrl+Shift in the editor"},
     {"clip-paste-key", "V", "PC から貼り付け", "Paste from PC", "エディターで Ctrl+Shift と一緒に押す", "Press with Ctrl+Shift in the editor"},
+    {"plat-left-key", "", "プラットフォーマー: 左", "Platformer: left", "GD のキーに足して使うキー（なし＝使わない）", "Extra key besides GD's (none = off)"},
+    {"plat-right-key", "", "プラットフォーマー: 右", "Platformer: right", "GD のキーに足して使うキー（なし＝使わない）", "Extra key besides GD's (none = off)"},
+    {"plat-jump-key", "", "プラットフォーマー: ジャンプ", "Platformer: jump", "GD のキーに足して使うキー（なし＝使わない）", "Extra key besides GD's (none = off)"},
 };
 
 // 設定のキーの名前（空なら標準）
@@ -276,6 +281,9 @@ std::string keyNameOf(char const* key, char const* def) {
     auto const& v = jp::text(key);
     return v.empty() ? std::string(def) : v;
 }
+
+// 表示用（空は「なし」）
+std::string keyLabel(std::string const& name) { return name.empty() ? std::string(jp::flag("translate") ? "なし" : "None") : name; }
 
 // 名前を一覧で 1 つ前・後ろにずらす
 std::string stepKey(std::string const& cur, int dir) {
@@ -810,7 +818,7 @@ protected:
             keyNameOf("lt-shot-key", "F9"), 9);
         for (int i = 0; i < int(std::size(kKeyDefs)); ++i) {
             auto const& k = kKeyDefs[i];
-            this->stepper(tr(k.ja, k.en), tr(k.dJa, k.dEn), keyNameOf(k.key, k.def), 30 + i);
+            this->stepper(tr(k.ja, k.en), tr(k.dJa, k.dEn), keyLabel(keyNameOf(k.key, k.def)), 30 + i);
         }
         {
             // 同じキーが 2 つの機能にかぶっていたら知らせる（エディターの 3 つは Ctrl+Shift つきなので別に数える）
@@ -962,6 +970,14 @@ protected:
 
     void listPlay() {
         this->listFromTable(Tab::Play);
+        {
+            char const* modes[4][2] = {{"GD のまま", "GD default"}, {"後から押したほう", "Last pressed"}, {"止まる", "Neutral (stop)"}, {"先に押したほう", "First pressed"}};
+            int m = std::clamp(int(jp::integer("plat-socd")), 0, 3);
+            this->stepper(tr("左右の同時押し", "Left + right together"), tr("プラットフォーマーで左右を一緒に押したとき", "When both are held in platformer"),
+                tr(modes[m][0], modes[m][1]), 19);
+            this->text(tr("プラットフォーマーの左右・ジャンプのキーは「一般」タブのキー設定で足せます",
+                          "Add platformer left / right / jump keys in General > Keys"), 0.42f, kSubText);
+        }
         if (jp::rawFlag("show-keys")) {
             this->section(tr("キー表示", "Input display"));
             char const* corners[4][2] = {{"左下", "Bottom left"}, {"右下", "Bottom right"}, {"左上", "Top left"}, {"右上", "Top right"}};
@@ -1764,13 +1780,29 @@ protected:
         }
         if (tag / 2 >= 30 && tag / 2 < 30 + int(std::size(kKeyDefs))) {
             auto const& k = kKeyDefs[tag / 2 - 30];
-            mod->setSettingValue<std::string>(k.key, stepKey(keyNameOf(k.key, k.def), dir));
+            auto cur = keyNameOf(k.key, k.def);
+            std::string next;
+            if (std::string_view(k.def).empty()) {
+                // 「なし」→ 先頭 / 最後 → 「なし」
+                auto const& list = keyList();
+                if (cur.empty()) next = dir > 0 ? list.front().name : list.back().name;
+                else if ((dir > 0 && cur == list.back().name) || (dir < 0 && cur == list.front().name)) next = "";
+                else next = stepKey(cur, dir);
+            }
+            else next = stepKey(cur, dir);
+            mod->setSettingValue<std::string>(k.key, next);
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }
         if (tag / 2 == 17) {
             int64_t v = std::clamp<int64_t>(jp::integer("editor-backup-minutes") + dir, 1, 60);
             mod->setSettingValue<int64_t>("editor-backup-minutes", v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 == 19) {
+            int v = (int(jp::integer("plat-socd")) + dir + 4) % 4;
+            mod->setSettingValue<int64_t>("plat-socd", v);
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }

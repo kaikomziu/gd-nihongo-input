@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.55.0",
+	"version": "v0.56.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -226,6 +226,10 @@
 		"memo-key": {"type": "string", "name": "Editor notes key", "description": "Key (with Ctrl+Shift) to open editor notes.", "default": "M"},
 		"clip-copy-key": {"type": "string", "name": "Copy to PC key", "description": "Key (with Ctrl+Shift) to copy objects to the PC clipboard.", "default": "C"},
 		"clip-paste-key": {"type": "string", "name": "Paste from PC key", "description": "Key (with Ctrl+Shift) to paste objects from the PC clipboard.", "default": "V"},
+		"plat-left-key": {"type": "string", "name": "Platformer left key", "description": "Extra key for moving left in platformer (empty = off).", "default": ""},
+		"plat-right-key": {"type": "string", "name": "Platformer right key", "description": "Extra key for moving right in platformer (empty = off).", "default": ""},
+		"plat-jump-key": {"type": "string", "name": "Platformer jump key", "description": "Extra key for jumping in platformer (empty = off).", "default": ""},
+		"plat-socd": {"type": "int", "name": "Left + right together", "description": "0 = GD default, 1 = last pressed wins, 2 = stop, 3 = first pressed wins.", "default": 0, "min": 0, "max": 3},
 		"lt-shot-key": {
 			"type": "string",
 			"name": "Thumbnail key",

@@ -30,6 +30,15 @@ void jpMicStop();
 bool jpMicRecording();
 bool jpMicSaveWav(std::filesystem::path const& path);
 
+// VideoExport.cpp
+bool jpExportActive();
+bool jpExportArmed();
+void jpExportArm(std::filesystem::path const& out);
+void jpExportDisarm();
+void jpExportStart();
+void jpExportFinish(bool completed);
+void jpExportEnsureFfmpeg(std::function<void()> then);
+
 namespace {
 
 bool ja() { return jp::flag("translate"); }
@@ -74,6 +83,7 @@ FMOD::Sound* g_voice = nullptr;
 FMOD::Channel* g_voiceCh = nullptr;
 bool g_voiceStarted = false;     // この挑戦で声を流し始めたか
 bool g_micWarned = false;        // マイクが使えないと知らせたか
+bool g_exportCompleted = false;  // 書き出し中のリプレイがクリアまで行ったか
 
 void stopVoice(bool release) {
     if (g_voiceCh) {
@@ -209,6 +219,13 @@ class ReplayPopup : public Popup {
             btn->setTag(int(i));
             btn->setPosition({size.width - 40.f, y});
             menu->addChild(btn);
+            // mp4 に書き出す（再生しながら録る）
+            auto mp4Spr = ButtonSprite::create("mp4", "bigFont.fnt", "GJ_button_02.png", 0.6f);
+            mp4Spr->setScale(0.4f);
+            auto mp4Btn = CCMenuItemSpriteExtra::create(mp4Spr, this, menu_selector(ReplayPopup::onExport));
+            mp4Btn->setTag(int(i));
+            mp4Btn->setPosition({size.width - 88.f, y});
+            menu->addChild(mp4Btn);
             y -= 28.f;
         }
 
@@ -230,6 +247,22 @@ class ReplayPopup : public Popup {
         Ref<GJGameLevel> level = m_level;
         this->onClose(nullptr);
         CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(level, false)));
+    }
+
+    void onExport(CCObject* sender) {
+        int i = static_cast<CCNode*>(sender)->getTag();
+        if (i < 0 || size_t(i) >= m_list.size()) return;
+        auto replay = m_list[i];
+        Ref<GJGameLevel> level = m_level;
+        Ref<ReplayPopup> self = this;
+        jpExportEnsureFfmpeg([replay, level, self] {
+            auto out = std::filesystem::path(replay.path).replace_extension(".mp4");
+            jpExportArm(out);
+            g_pending = replay.inputs;
+            g_pendingWav = replay.wav;
+            self->onClose(nullptr);
+            CCDirector::sharedDirector()->replaceScene(CCTransitionFade::create(0.5f, PlayLayer::scene(level, false)));
+        });
     }
 
     void onFolder(CCObject*) { utils::file::openFolder(replayDir().string()); }
@@ -270,7 +303,14 @@ class $modify(RPBaseLayer, GJBaseGameLayer) {
         if (PlayLayer::get() == static_cast<GJBaseGameLayer*>(this)) {
             if (g_recordValid) jpMicTick();
             // 声は挑戦の最初のステップから流す（録音も最初のステップから始まる）
-            if (g_playing && !g_voiceStarted) startVoice();
+            if (g_playing && !g_voiceStarted) {
+                // mp4 の書き出しも、声と同じ最初のステップから録る
+                if (jpExportArmed()) {
+                    g_exportCompleted = false;
+                    jpExportStart();
+                }
+                startVoice();
+            }
         }
         if (g_playing && PlayLayer::get() == static_cast<GJBaseGameLayer*>(this)) {
             unsigned now = m_gameState.m_currentProgress;
@@ -306,7 +346,8 @@ class $modify(RPPlayLayer, PlayLayer) {
             }
         }
         else jpMicStop();
-        if (g_playing) {
+        if (!g_playing) jpExportDisarm();
+        if (g_playing && !jpExportArmed()) { // 書き出すときは「リプレイ再生中」を映さない
             auto label = CCLabelBMFont::create(ja() ? "リプレイ再生中" : "Replay", "bigFont.fnt");
             label->setScale(0.35f);
             label->setColor({120, 200, 255});
@@ -324,6 +365,8 @@ class $modify(RPPlayLayer, PlayLayer) {
         g_recordValid = !m_isPracticeMode && !m_isTestMode && !g_playing;
         g_playIndex = 0; // 再生中なら最初から入れ直す
         jpMicClear();    // 録音もこの挑戦の最初から
+        // 書き出し中に死んだ（リプレイがずれた）ら、そこまでで mp4 にする
+        if (jpExportActive()) jpExportFinish(false);
         stopVoice(false); // 声も最初から流し直す
     }
 
@@ -337,6 +380,11 @@ class $modify(RPPlayLayer, PlayLayer) {
             && jp::flag("save-replays");
         auto inputs = g_recording;
         PlayLayer::levelComplete();
+        if (jpExportActive()) {
+            // クリアの演出を少し映してから終える
+            g_exportCompleted = true;
+            this->runAction(CCSequence::create(CCDelayTime::create(2.5f), CallFuncExt::create([] { jpExportFinish(true); }), nullptr));
+        }
         // Noclip などで練習クリア扱いになったものは保存しない
         if (save && !m_isPracticeMode && m_level) {
             std::filesystem::path file;
@@ -364,6 +412,8 @@ class $modify(RPPlayLayer, PlayLayer) {
         g_playing = false;
         g_playback.clear();
         g_recordValid = false;
+        if (jpExportActive()) jpExportFinish(g_exportCompleted);
+        jpExportDisarm();
         stopVoice(true);
         g_playWav.clear();
         jpMicStop();

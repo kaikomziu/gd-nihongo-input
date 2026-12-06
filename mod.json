@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.42.0",
+	"version": "v0.43.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -159,6 +159,11 @@
 			"description": "When you beat a level that seems to have no thumbnail, tell you that you can take one.",
 			"default": true
 		},
+		"startpos-prev-key": {"type": "string", "name": "Start pos previous key", "description": "Key to go to the previous start position.", "default": "Q"},
+		"startpos-next-key": {"type": "string", "name": "Start pos next key", "description": "Key to go to the next start position.", "default": "E"},
+		"memo-key": {"type": "string", "name": "Editor notes key", "description": "Key (with Ctrl+Shift) to open editor notes.", "default": "M"},
+		"clip-copy-key": {"type": "string", "name": "Copy to PC key", "description": "Key (with Ctrl+Shift) to copy objects to the PC clipboard.", "default": "C"},
+		"clip-paste-key": {"type": "string", "name": "Paste from PC key", "description": "Key (with Ctrl+Shift) to paste objects from the PC clipboard.", "default": "V"},
 		"lt-shot-key": {
 			"type": "string",
 			"name": "Thumbnail key",

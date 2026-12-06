@@ -221,20 +221,59 @@ bool flagFor(std::string const& key) {
     return jp::rawFlag(key);
 }
 
-// メニューを開くキーの候補
+// キーの候補（F キー・Insert など・A〜Z・0〜9）
 struct MenuKey {
-    char const* name;
+    std::string name;
     enumKeyCodes code;
 };
-MenuKey const kMenuKeys[] = {
-    {"F1", KEY_F1}, {"F2", KEY_F2}, {"F3", KEY_F3}, {"F4", KEY_F4}, {"F5", KEY_F5}, {"F6", KEY_F6},
-    {"F7", KEY_F7}, {"F8", KEY_F8}, {"F9", KEY_F9}, {"F10", KEY_F10}, {"F11", KEY_F11}, {"F12", KEY_F12},
-    {"Insert", KEY_Insert}, {"Home", KEY_Home}, {"End", KEY_End}, {"PageUp", KEY_PageUp}, {"PageDown", KEY_PageDown},
+std::vector<MenuKey> const& keyList() {
+    static std::vector<MenuKey> list = [] {
+        std::vector<MenuKey> v = {
+            {"F1", KEY_F1}, {"F2", KEY_F2}, {"F3", KEY_F3}, {"F4", KEY_F4}, {"F5", KEY_F5}, {"F6", KEY_F6},
+            {"F7", KEY_F7}, {"F8", KEY_F8}, {"F9", KEY_F9}, {"F10", KEY_F10}, {"F11", KEY_F11}, {"F12", KEY_F12},
+            {"Insert", KEY_Insert}, {"Home", KEY_Home}, {"End", KEY_End}, {"PageUp", KEY_PageUp}, {"PageDown", KEY_PageDown},
+        };
+        for (int c = 'A'; c <= 'Z'; ++c) v.push_back({std::string(1, char(c)), enumKeyCodes(KEY_A + (c - 'A'))});
+        for (int c = '0'; c <= '9'; ++c) v.push_back({std::string(1, char(c)), enumKeyCodes(KEY_Zero + (c - '0'))});
+        return v;
+    }();
+    return list;
+}
+
+// キーを変えられる項目（設定名・標準のキー・名前）。メニューのキー（tag 2）と撮影キー（tag 9）は別に扱う
+struct KeyDef {
+    char const* key;
+    char const* def;
+    char const* ja;
+    char const* en;
+    char const* dJa;
+    char const* dEn;
 };
+KeyDef const kKeyDefs[] = {
+    {"startpos-prev-key", "Q", "開始位置: 前へ", "Start pos: previous", "プレイ中に前の開始位置へ", "Previous start position while playing"},
+    {"startpos-next-key", "E", "開始位置: 次へ", "Start pos: next", "プレイ中に次の開始位置へ", "Next start position while playing"},
+    {"memo-key", "M", "エディターのメモ", "Editor notes", "エディターで Ctrl+Shift と一緒に押す", "Press with Ctrl+Shift in the editor"},
+    {"clip-copy-key", "C", "PC へコピー", "Copy to PC", "エディターで Ctrl+Shift と一緒に押す", "Press with Ctrl+Shift in the editor"},
+    {"clip-paste-key", "V", "PC から貼り付け", "Paste from PC", "エディターで Ctrl+Shift と一緒に押す", "Press with Ctrl+Shift in the editor"},
+};
+
+// 設定のキーの名前（空なら標準）
+std::string keyNameOf(char const* key, char const* def) {
+    auto const& v = jp::text(key);
+    return v.empty() ? std::string(def) : v;
+}
+
+// 名前を一覧で 1 つ前・後ろにずらす
+std::string stepKey(std::string const& cur, int dir) {
+    auto const& list = keyList();
+    int n = int(list.size()), i = 0;
+    for (int k = 0; k < n; ++k) if (cur == list[k].name) i = k;
+    return list[(i + dir + n) % n].name;
+}
 
 std::string menuKeyName() {
     auto name = jp::text("menu-key");
-    for (auto const& k : kMenuKeys) if (name == k.name) return name;
+    for (auto const& k : keyList()) if (name == k.name) return name;
     return "F2";
 }
 
@@ -747,9 +786,34 @@ protected:
         this->text(jpStatsSummary(), 0.5f, {220, 220, 230});
         this->buttonRow({{tr("スクショのフォルダを開く", "Open screenshot folder"), menu_selector(KaruwakaMenu::onShotFolder)}});
 
-        this->section(tr("メニュー", "Menu"));
+        // キー設定: この MOD のキーをまとめて変える
+        this->section(tr("キー設定", "Keys"));
         this->stepper(tr("メニューを開くキー", "Menu key"), tr("karuwaka menu を開く・閉じるキー", "Key to open / close karuwaka menu"),
             menuKeyName(), 2);
+        this->stepper(tr("サムネイル撮影キー", "Thumbnail key"), tr("Level Thumbnails で撮る（入っているとき）", "Take a Level Thumbnails thumbnail (if installed)"),
+            keyNameOf("lt-shot-key", "F9"), 9);
+        for (int i = 0; i < int(std::size(kKeyDefs)); ++i) {
+            auto const& k = kKeyDefs[i];
+            this->stepper(tr(k.ja, k.en), tr(k.dJa, k.dEn), keyNameOf(k.key, k.def), 30 + i);
+        }
+        {
+            // 同じキーが 2 つの機能にかぶっていたら知らせる（エディターの 3 つは Ctrl+Shift つきなので別に数える）
+            std::vector<std::pair<std::string, std::string>> plain = {
+                {menuKeyName(), tr("メニュー", "Menu")}, {keyNameOf("lt-shot-key", "F9"), tr("撮影", "Thumbnail")},
+                {keyNameOf("startpos-prev-key", "Q"), tr("開始位置: 前", "Start pos prev")}, {keyNameOf("startpos-next-key", "E"), tr("開始位置: 次", "Start pos next")},
+            };
+            std::vector<std::pair<std::string, std::string>> ctrlShift = {
+                {keyNameOf("memo-key", "M"), tr("メモ", "Notes")}, {keyNameOf("clip-copy-key", "C"), tr("コピー", "Copy")}, {keyNameOf("clip-paste-key", "V"), tr("貼り付け", "Paste")},
+            };
+            std::string warn;
+            for (auto* group : {&plain, &ctrlShift}) {
+                for (size_t a = 0; a < group->size(); ++a)
+                    for (size_t b = a + 1; b < group->size(); ++b)
+                        if ((*group)[a].first == (*group)[b].first)
+                            warn += fmt::format("{}{} = {} / {}", warn.empty() ? "" : "\n", (*group)[a].first, (*group)[a].second, (*group)[b].second);
+            }
+            if (!warn.empty()) this->text(std::string(tr("同じキーになっています: ", "Same key used twice: ")) + warn, 0.48f, {255, 150, 150});
+        }
 
         this->section(tr("設定の書き出し・読み込み", "Export / import settings"));
         this->text(tr("書き出すと設定がクリップボードにコピーされます。\n友だちに送ったり、別の PC で「読み込み」で使えます。",
@@ -1447,6 +1511,12 @@ protected:
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }
+        if (tag / 2 >= 30 && tag / 2 < 30 + int(std::size(kKeyDefs))) {
+            auto const& k = kKeyDefs[tag / 2 - 30];
+            mod->setSettingValue<std::string>(k.key, stepKey(keyNameOf(k.key, k.def), dir));
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
         if (tag / 2 == 17) {
             int64_t v = std::clamp<int64_t>(jp::integer("editor-backup-minutes") + dir, 1, 60);
             mod->setSettingValue<int64_t>("editor-backup-minutes", v);
@@ -1470,10 +1540,7 @@ protected:
         if (tag / 2 == 9) {
             auto cur = jp::text("lt-shot-key");
             if (cur.empty()) cur = "F9";
-            int n = int(std::size(kMenuKeys)), i = 8;
-            for (int k = 0; k < n; ++k) if (cur == kMenuKeys[k].name) i = k;
-            i = (i + dir + n) % n;
-            mod->setSettingValue<std::string>("lt-shot-key", kMenuKeys[i].name);
+            mod->setSettingValue<std::string>("lt-shot-key", stepKey(cur, dir));
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }
@@ -1526,10 +1593,7 @@ protected:
         }
         if (tag / 2 == 2) {
             auto cur = menuKeyName();
-            int n = int(std::size(kMenuKeys)), i = 0;
-            for (int k = 0; k < n; ++k) if (cur == kMenuKeys[k].name) i = k;
-            i = (i + dir + n) % n;
-            mod->setSettingValue<std::string>("menu-key", kMenuKeys[i].name);
+            mod->setSettingValue<std::string>("menu-key", stepKey(cur, dir));
             Loader::get()->queueInMainThread([self = Ref(this)] { self->rebuild(); });
             return;
         }
@@ -1626,13 +1690,13 @@ public:
 
 // キーの名前（F9 など）が押したキーと同じか（LtLink.cpp でも使う）
 bool jpKeyNameIs(std::string const& name, enumKeyCodes key) {
-    for (auto const& k : kMenuKeys) if (name == k.name) return key == k.code;
+    for (auto const& k : keyList()) if (name == k.name) return key == k.code;
     return false;
 }
 
 bool jpIsMenuKey(enumKeyCodes key) {
     auto name = menuKeyName();
-    for (auto const& k : kMenuKeys) if (name == k.name) return key == k.code;
+    for (auto const& k : keyList()) if (name == k.name) return key == k.code;
     return key == KEY_F2;
 }
 

@@ -363,6 +363,8 @@ bool editorFree() {
 
 } // namespace
 
+bool jpKeyNameIs(std::string const& name, enumKeyCodes key); // Menu.cpp
+
 // 設定に合わせて書き換えを入れる・外す（メニューからも呼ぶ）
 void jpApplyEditorPatches() {
     setPatches(g_zoom, setting("editor-zoom-unlimited"));
@@ -388,14 +390,18 @@ $on_mod(Loaded) {
         bool ctrl = data.modifiers & KeyboardModifier::Control;
         bool shift = data.modifiers & KeyboardModifier::Shift;
         if (!ctrl || !shift) return ListenerResult::Propagate;
-        if (data.key != KEY_C && data.key != KEY_V && data.key != KEY_M) return ListenerResult::Propagate;
+        auto name = [](char const* key, char const* def) { return jp::text(key).empty() ? std::string(def) : jp::text(key); };
+        bool isMemo = jpKeyNameIs(name("memo-key", "M"), data.key);
+        bool isCopy = jpKeyNameIs(name("clip-copy-key", "C"), data.key);
+        bool isPaste = jpKeyNameIs(name("clip-paste-key", "V"), data.key);
+        if (!isMemo && !isCopy && !isPaste) return ListenerResult::Propagate;
         if (!editorFree()) return ListenerResult::Propagate;
-        if (data.key == KEY_M) {
+        if (isMemo) {
             jpOpenEditorMemo();
             return ListenerResult::Stop;
         }
         if (!setting("editor-clipboard")) return ListenerResult::Propagate;
-        if (data.key == KEY_C) copyToSystem();
+        if (isCopy) copyToSystem();
         else pasteFromSystem();
         return ListenerResult::Stop;
     }).leak();

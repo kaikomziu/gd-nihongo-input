@@ -103,14 +103,19 @@ bool playingNow(PlayLayer* pl) {
 
 } // namespace
 
+bool jpKeyNameIs(std::string const& name, enumKeyCodes key); // Menu.cpp
+
 $on_mod(Loaded) {
     KeyboardInputEvent().listen([](KeyboardInputData& data) {
         if (data.action != KeyboardInputData::Action::Press) return ListenerResult::Propagate;
-        if (data.key != KEY_Q && data.key != KEY_E) return ListenerResult::Propagate;
+        auto prevName = jp::text("startpos-prev-key").empty() ? std::string("Q") : jp::text("startpos-prev-key");
+        auto nextName = jp::text("startpos-next-key").empty() ? std::string("E") : jp::text("startpos-next-key");
+        bool isPrev = jpKeyNameIs(prevName, data.key), isNext = jpKeyNameIs(nextName, data.key);
+        if (!isPrev && !isNext) return ListenerResult::Propagate;
         auto pl = PlayLayer::get();
         if (!pl || !setting("startpos-switcher") || !playingNow(pl)) return ListenerResult::Propagate;
         if (sortedStartPositions(pl).empty()) return ListenerResult::Propagate;
-        pickStartPos(pl, data.key == KEY_E ? 1 : -1);
+        pickStartPos(pl, isNext ? 1 : -1);
         return ListenerResult::Stop;
     }).leak();
 }

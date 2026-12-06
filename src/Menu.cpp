@@ -145,6 +145,8 @@ ToggleDef const kToggles[] = {
     {"auto-screenshot", Tab::Play, "スクリーンショット", "Screenshots", "クリア時に自動スクショ", "Auto screenshot on clear",
      "クリアした瞬間の画面を PNG で保存する", "Save a PNG when you beat a level"},
 
+    {"plat-practice-tools", Tab::Practice, "プラットフォーマー", "Platformer", "場所のメモと区間ループ", "Notes and section loop",
+     "ポーズ画面に「メモを置く」「ここまでループ」を出す", "Adds Place note / Loop to here to the pause menu"},
     {"plat-autocp", Tab::Practice, "プラットフォーマー", "Platformer", "チェックポイントの自動配置", "Auto checkpoints",
      "練習モードで地面にいるとき、決めた秒数ごとにチェックポイントを置く", "Place a checkpoint every few seconds on the ground in practice"},
     {"timing-judge", Tab::Practice, "リプレイ", "Replays", "早い・遅いの判定", "Early / late judge",

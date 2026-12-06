@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.59.0",
+	"version": "v0.60.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -114,6 +114,7 @@
 		"plat-coins": {"type": "bool", "name": "Coin direction arrows", "description": "In platformer levels, show arrows at the screen edge pointing to coins you haven't collected.", "default": false},
 		"plat-autocp": {"type": "bool", "name": "Auto checkpoints", "description": "In platformer practice mode, place a checkpoint every few seconds while you're on the ground.", "default": false},
 		"plat-autocp-sec": {"type": "int", "name": "Auto checkpoint interval", "description": "Seconds between auto checkpoints.", "default": 3, "min": 1, "max": 10},
+		"plat-practice-tools": {"type": "bool", "name": "Platformer notes and section loop", "description": "Add Place note and Loop to here buttons to the pause menu in platformer levels.", "default": true},
 		"show-keys": {
 			"type": "bool",
 			"name": "Show inputs",

@@ -51,7 +51,7 @@ constexpr std::array<char const*, 5> kFonts{
     "Meiryo", "Yu Gothic UI", "BIZ UDGothic", "MS Gothic", "Meiryo UI",
 };
 
-enum class Tab { Search, General, Display, Play, Practice, Editor, Cheats, Level, Friends, About };
+enum class Tab { Search, General, Display, Play, Practice, Editor, Cheats, Level, Friends, About, Link };
 
 // チェックの項目の一覧表（タブ・見出し・名前・説明）。検索とお気に入りもこの表を使う
 struct ToggleDef {
@@ -77,9 +77,9 @@ ToggleDef const kToggles[] = {
     {"auto-song-download", Tab::Level, "レベル画面", "Level page", "曲の自動ダウンロード", "Auto song download",
      "レベル画面を開いたら曲と効果音を自動でダウンロード", "Download the song and SFX when you open a level"},
 
-    {"lt-hide-overlay", Tab::Level, "Level Thumbnails 連携", "Level Thumbnails link", "撮影のときにこの MOD の表示を隠す", "Hide this mod in thumbnails",
+    {"lt-hide-overlay", Tab::Link, "撮影", "Taking thumbnails", "撮影のときにこの MOD の表示を隠す", "Hide this mod in thumbnails",
      "FPS・キー表示・死んだ位置の × などをサムネイルに写さない", "Keep FPS, inputs and death markers out of thumbnails"},
-    {"lt-suggest", Tab::Level, "Level Thumbnails 連携", "Level Thumbnails link", "クリア時に撮影をすすめる", "Suggest thumbnails on clear",
+    {"lt-suggest", Tab::Link, "撮影", "Taking thumbnails", "クリア時に撮影をすすめる", "Suggest thumbnails on clear",
      "サムネイルがなさそうなレベルをクリアしたら知らせる", "Tell me when a level I beat seems to have no thumbnail"},
 
     {"auto-ldm", Tab::Level, "レベル画面", "Level page", "自動で低画質モード", "Auto low detail mode",
@@ -170,6 +170,25 @@ ToggleDef const kLtToggles[] = {
 };
 
 Mod* ltMod() { return Loader::get()->getLoadedMod("cdc.level_thumbnails"); }
+
+// 「連携」タブで扱う MOD（入っているものだけ小タブになる）。ほかの MOD はここに足していく
+struct LinkMod {
+    char const* id;
+    char const* name;
+    char const* dJa;
+    char const* dEn;
+};
+LinkMod const kLinkMods[] = {
+    {"cdc.level_thumbnails", "Level Thumbnails", "レベルの画像（サムネイル）を表示・撮影する MOD", "Shows and takes level thumbnails"},
+};
+
+std::vector<LinkMod const*> loadedLinkMods() {
+    std::vector<LinkMod const*> out;
+    for (auto const& m : kLinkMods) {
+        if (Loader::get()->getLoadedMod(m.id)) out.push_back(&m);
+    }
+    return out;
+}
 
 // チェックの今の値（lt: なら Level Thumbnails の設定）
 bool flagFor(std::string const& key) {
@@ -314,6 +333,7 @@ protected:
             {Tab::Editor, "エディター", "Editor"},
             {Tab::Cheats, "チート", "Cheats"},
             {Tab::Level, "レベル", "Levels"},
+            {Tab::Link, "連携", "Mod links"},
             {Tab::Friends, "フレンド", "Friends"},
         };
 
@@ -342,8 +362,8 @@ protected:
             }
         }
 
-        float w = kSideW - 12.f, hh = 21.f;
-        float y = kHeight - kPad - 76.f;
+        float w = kSideW - 12.f, hh = 19.f;
+        float y = kHeight - kPad - 74.f;
         for (auto const& it : items) {
             bool sel = it.tab == m_tab;
             auto node = CCNode::create();
@@ -364,19 +384,15 @@ protected:
             btn->m_scaleMultiplier = 1.03f;
             btn->setPosition({kPad + 6.f + w / 2, y});
             menu->addChild(btn);
-            y -= hh + 3.f;
+            y -= hh + 2.f;
         }
 
-        // 下: バージョンと F2 の案内
-        auto ver = makeLabel(Mod::get()->getVersion().toVString().c_str(), "chatFont.fnt", 0.45f, kSideW - 16.f, kSubText);
+        // 下: バージョンと開くキー（タブが 9 個になったので 1 行にまとめる）
+        auto verText = fmt::format("{}  ·  {}", Mod::get()->getVersion().toVString(), menuKeyName());
+        auto ver = makeLabel(verText.c_str(), "chatFont.fnt", 0.45f, kSideW - 16.f, kSubText);
         ver->setAnchorPoint({0.5f, 0.5f});
-        ver->setPosition({cx, kPad + 22.f});
+        ver->setPosition({cx, kPad + 10.f});
         m_side->addChild(ver);
-        auto hintText = ja() ? fmt::format("{} で開く／閉じる", menuKeyName()) : fmt::format("{} to open/close", menuKeyName());
-        auto hint = makeLabel(hintText.c_str(), "chatFont.fnt", 0.45f, kSideW - 16.f, {130, 130, 145});
-        hint->setAnchorPoint({0.5f, 0.5f});
-        hint->setPosition({cx, kPad + 10.f});
-        m_side->addChild(hint);
     }
 
     // ---------- 右: 見出しと一覧 ----------
@@ -415,6 +431,7 @@ protected:
             case Tab::Level: head = {"レベル", "Levels", "レベル画面と、おすすめのレベル", "Level page and level discovery"}; break;
             case Tab::Friends: head = {"フレンド", "Friends", "名前で探してフレンド申請を送る", "Find players and send friend requests"}; break;
             case Tab::About: head = {"情報", "About", "この MOD について", "About this mod"}; break;
+            case Tab::Link: head = {"連携", "Mod links", "ほかの MOD と組み合わせて使う機能", "Features that work with other mods"}; break;
         }
         auto title = makeLabel(ja() ? head.jaT : head.enT, "goldFont.fnt", 0.62f, bodyW() - 24.f);
         title->setPosition({bodyX() + 12.f, kHeight - kPad - 16.f});
@@ -430,6 +447,7 @@ protected:
         m_topReserve = 0.f;
         if (m_tab == Tab::Friends) m_topReserve = this->buildFriendInputs();
         if (m_tab == Tab::Search) m_topReserve = this->buildSearchInput();
+        if (m_tab == Tab::Link) m_topReserve = this->buildLinkTabs();
         this->buildList(keepScroll);
     }
 
@@ -453,6 +471,7 @@ protected:
             case Tab::Level: this->listLevel(); break;
             case Tab::Friends: this->listFriends(); break;
             case Tab::About: this->listAbout(); break;
+            case Tab::Link: this->listLink(); break;
         }
 
         // スクロールする一覧
@@ -785,38 +804,111 @@ protected:
                       "Finds a level with few downloads but a high like rate"), 0.48f, kSubText);
         this->buttonRow({{tr("隠れた名作ガチャ", "Hidden Gems"), menu_selector(KaruwakaMenu::onGems)}}, "GJ_button_01.png");
         this->listFromTable(Tab::Level);
-        if (auto lt = ltMod()) {
-            // 連携（この MOD の設定）の続き
-            this->stepper(tr("サムネイル撮影キー", "Thumbnail key"), tr("プレイ中に押すと Level Thumbnails で撮る", "Press while playing to take a thumbnail"),
-                jp::text("lt-shot-key").empty() ? std::string("F9") : jp::text("lt-shot-key"), 9);
-            this->buttonRow({{tr("いま撮る（プレイ中）", "Take now (while playing)"), menu_selector(KaruwakaMenu::onLtShot)}});
-
-            // Level Thumbnails 本体の設定
-            this->section(tr("Level Thumbnails の設定", "Level Thumbnails settings"));
-            for (auto const& d : kLtToggles) this->toggle(d);
-            this->stepper(tr("背景の暗さ", "Background darkening"), tr("1〜255（大きいほど暗い）", "1 - 255 (higher = darker)"),
-                fmt::format("{}", lt->getSettingValue<int64_t>("darkening")), 10);
-            this->stepper(tr("ぼかしの強さ", "Blur strength"), tr("1〜10", "1 - 10"),
-                fmt::format("{}", lt->getSettingValue<int64_t>("blur-strength")), 11);
-            this->stepper(tr("背景の画質", "Background quality"), tr("低いほど読み込みが速い", "Lower loads faster"),
-                [&] {
-                    auto q = lt->getSettingValue<std::string>("level-bg-quality");
-                    if (!ja()) return q;
-                    return std::string(q == "Low" ? "低" : q == "Medium" ? "中" : "高");
-                }(), 12);
-            this->buttonRow({
-                {tr("Level Thumbnails の設定を開く", "Open its settings"), menu_selector(KaruwakaMenu::onLtSettings)},
-                {tr("キャッシュを消す", "Clear cache"), menu_selector(KaruwakaMenu::onLtClearCache)},
-            });
-        }
-        else {
-            this->section("Level Thumbnails");
-            this->text(tr("レベルの画像を出す MOD「Level Thumbnails」を、今の GD に対応した版があれば\nGeode から入れられます（まだ対応していなければ、そう表示します）",
-                          "Install the Level Thumbnails mod from Geode when a version for your GD exists\n(tells you if there isn't one yet)"), 0.45f, kSubText);
-            this->buttonRow({{tr("Level Thumbnails を入れる", "Get Level Thumbnails"), menu_selector(KaruwakaMenu::onLevelThumbnails)}}, "GJ_button_01.png");
-        }
         this->text(tr("レベル画面のピンクの K++ ボタンから、ID コピー・詳細・リプレイ・Layout Map を使えます",
                       "The pink K++ button on a level page has Copy ID, Details, Replays and Layout Map"), 0.45f, kSubText);
+    }
+
+
+    // ---------- 連携 ----------
+    int m_linkSub = 0; // 連携タブで選んでいる MOD（入っているものの中の番号）
+
+    // 連携タブの上の小タブ（入っている MOD ごと）
+    float buildLinkTabs() {
+        auto mods = loadedLinkMods();
+        if (mods.empty()) return 0.f;
+        if (m_linkSub >= int(mods.size())) m_linkSub = 0;
+        float x = bodyX() + 10.f;
+        float top = kHeight - kPad - kHeaderH - 4.f;
+        float h = 20.f;
+        auto menu = CCMenu::create();
+        menu->setPosition({0, 0});
+        m_body->addChild(menu, 3);
+        for (int i = 0; i < int(mods.size()); ++i) {
+            bool sel = i == m_linkSub;
+            auto label = makeLabel(mods[i]->name, "bigFont.fnt", 0.32f, 140.f, sel ? ccColor3B{255, 255, 255} : ccColor3B{175, 175, 190});
+            float w = label->getScaledContentSize().width + 20.f;
+            auto node = CCNode::create();
+            node->setContentSize({w, h});
+            node->addChild(panel(w, h, sel ? 220 : 80, sel ? ccColor3B{45, 42, 60} : ccColor3B{0, 0, 0}));
+            if (sel) {
+                auto bar = CCLayerColor::create({kAccent.r, kAccent.g, kAccent.b, 255}, w - 12.f, 2.f);
+                bar->setPosition({6.f, 2.f});
+                node->addChild(bar);
+            }
+            label->setPosition({10.f, h / 2 + 1.f});
+            node->addChild(label);
+            auto btn = CCMenuItemSpriteExtra::create(node, this, menu_selector(KaruwakaMenu::onLinkSub));
+            btn->setTag(i);
+            btn->m_scaleMultiplier = 1.03f;
+            btn->setPosition({x + w / 2, top - h / 2});
+            menu->addChild(btn);
+            x += w + 4.f;
+        }
+        return h + 6.f;
+    }
+
+    void onLinkSub(CCObject* sender) {
+        int i = static_cast<CCNode*>(sender)->getTag();
+        if (i == m_linkSub) return;
+        m_linkSub = i;
+        Loader::get()->queueInMainThread([self = Ref(this)] { self->buildBody(); });
+    }
+
+    void listLink() {
+        auto mods = loadedLinkMods();
+        if (mods.empty()) {
+            this->section(tr("連携できる MOD", "Supported mods"));
+            this->text(tr("下の MOD を入れると、ここにその MOD のタブができます",
+                          "Install one of these mods and its tab will show up here"), 0.48f, kSubText);
+            for (auto const& m : kLinkMods) {
+                this->text(fmt::format("{}: {}", m.name, ja() ? m.dJa : m.dEn), 0.5f, {220, 220, 230});
+            }
+            this->text(tr("Level Thumbnails は、今の GD に対応した版があれば Geode から入れられます（まだなければそう表示します）",
+                          "Level Thumbnails can be installed from Geode when a version for your GD exists"), 0.45f, kSubText);
+            this->buttonRow({{tr("Level Thumbnails を入れる", "Get Level Thumbnails"), menu_selector(KaruwakaMenu::onLevelThumbnails)}}, "GJ_button_01.png");
+            return;
+        }
+        std::string_view id = mods[std::clamp(m_linkSub, 0, int(mods.size()) - 1)]->id;
+        if (id == "cdc.level_thumbnails") this->listLinkLevelThumbnails();
+    }
+
+    void listLinkLevelThumbnails() {
+        auto lt = ltMod();
+        if (!lt) return;
+
+        // プレイ中なら、いまのレベルで撮れるかを出す
+        if (PlayLayer::get()) {
+            this->section(tr("いまのレベル", "This level"));
+            auto why = jpLtShotProblem();
+            if (why.empty()) this->text(tr("撮れます。ポーズ画面の右のボタンか、撮影キーで撮れます", "You can take a thumbnail here (pause menu button or the key)"), 0.5f, {120, 230, 140});
+            else this->text(why, 0.5f, {255, 150, 150});
+        }
+
+        // 連携（この MOD の設定）
+        this->listFromTable(Tab::Link);
+        this->stepper(tr("サムネイル撮影キー", "Thumbnail key"), tr("プレイ中に押すと Level Thumbnails で撮る", "Press while playing to take a thumbnail"),
+            jp::text("lt-shot-key").empty() ? std::string("F9") : jp::text("lt-shot-key"), 9);
+        this->buttonRow({{tr("いま撮る（プレイ中）", "Take now (while playing)"), menu_selector(KaruwakaMenu::onLtShot)}});
+
+        // Level Thumbnails 本体の設定
+        this->section(tr("Level Thumbnails の設定", "Level Thumbnails settings"));
+        for (auto const& d : kLtToggles) this->toggle(d);
+        this->stepper(tr("背景の暗さ", "Background darkening"), tr("1〜255（大きいほど暗い）", "1 - 255 (higher = darker)"),
+            fmt::format("{}", lt->getSettingValue<int64_t>("darkening")), 10);
+        this->stepper(tr("ぼかしの強さ", "Blur strength"), tr("1〜10", "1 - 10"),
+            fmt::format("{}", lt->getSettingValue<int64_t>("blur-strength")), 11);
+        this->stepper(tr("背景の画質", "Background quality"), tr("低いほど読み込みが速い", "Lower loads faster"),
+            [&] {
+                auto q = lt->getSettingValue<std::string>("level-bg-quality");
+                if (!ja()) return q;
+                return std::string(q == "Low" ? "低" : q == "Medium" ? "中" : "高");
+            }(), 12);
+        this->buttonRow({
+            {tr("Level Thumbnails の設定を開く", "Open its settings"), menu_selector(KaruwakaMenu::onLtSettings)},
+            {tr("キャッシュを消す", "Clear cache"), menu_selector(KaruwakaMenu::onLtClearCache)},
+        });
+        this->text(tr("撮影ボタンは、ダウンロードしたオンラインのレベルのポーズ画面にだけ出ます（自分のエディターのレベルや公式レベルには出ません）",
+                      "The button only appears in the pause menu of downloaded online levels (not your own or official levels)"), 0.45f, kSubText);
     }
 
     // ---------- 検索 ----------
@@ -1195,6 +1287,13 @@ protected:
         if (setting.starts_with("lt:")) {
             // Level Thumbnails 本体の設定
             if (auto lt = ltMod()) lt->setSettingValue<bool>(setting.substr(3), next);
+            if (setting == "lt:enable-thumbnail-taking" && next && PlayLayer::get()) {
+                // 開いているポーズ画面にはボタンが後から出ないので、知らせる
+                Notification::create(tr("ポーズ画面を開き直すと撮影ボタンが出ます（撮影キーならそのまま撮れます）",
+                                        "Reopen the pause menu to see the button (the key works right away)"), NotificationIcon::Info, 3.f)->show();
+            }
+            // 「いまのレベル」の表示を更新する
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }
         Mod::get()->setSettingValue<bool>(setting, next);

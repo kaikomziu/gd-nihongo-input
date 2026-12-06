@@ -18,6 +18,7 @@
 #include <unordered_set>
 
 #include "Cfg.hpp"
+#include "Menu.hpp"
 
 using namespace geode::prelude;
 
@@ -147,6 +148,28 @@ void markSuggested(int levelID) {
 
 // ---------- 2. キーで撮る ----------
 
+// いまのレベルで撮れない理由（撮れるなら空）。Level Thumbnails が撮影ボタンを押したときに確かめることと同じ
+std::string jpLtShotProblem() {
+    auto lt = ltMod();
+    if (!lt) return ja() ? "Level Thumbnails が入っていません" : "Level Thumbnails is not installed";
+    auto pl = PlayLayer::get();
+    if (!pl) return ja() ? "レベルを遊んでいるときに使えます" : "Use this while playing a level";
+    if (!ltTakingEnabled(lt))
+        return ja() ? "「ゲーム内でサムネイル撮影」が OFF です（下の Level Thumbnails の設定で ON に）"
+                    : "In-game thumbnail taking is off (turn it on below)";
+    if (!isOnlineLevel(pl))
+        return ja() ? "このレベルは撮れません。ダウンロードしたオンラインのレベルだけ撮れます"
+                    : "Only downloaded online levels can have thumbnails";
+    if (CCDirector::get()->getContentScaleFactor() < 4.f)
+        return ja() ? "グラフィックが High ではありません（GD の設定で画質を High に）"
+                    : "Graphics quality is not High (set it to High in GD settings)";
+    if (GameManager::get()->m_performanceMode)
+        return ja() ? "低画質モード（LDM）が ON です" : "Low Detail Mode is on";
+    if (GameManager::get()->getGameVariable(GameVar::ExtraLDM))
+        return ja() ? "Extra LDM が ON です（設定 > オプション > パフォーマンス）" : "Extra LDM is on";
+    return "";
+}
+
 // karuwaka menu からも使う: いま撮れるなら撮る
 void jpTakeLevelThumbnail() {
     auto lt = ltMod();
@@ -167,6 +190,17 @@ void jpTakeLevelThumbnail() {
     auto scene = CCDirector::sharedDirector()->getRunningScene();
     if (!scene) return;
     auto pause = scene->getChildByType<PauseLayer>(0);
+    static bool s_reopening = false; // 開き直しは 1 回だけ（くり返さない）
+    if (pause && !findShotButton(pause) && !s_reopening) {
+        // 撮影を ON にする前に開いたポーズ画面にはボタンがないので、閉じて開き直す
+        s_reopening = true;
+        pause->onResume(nullptr);
+        Loader::get()->queueInMainThread([] {
+            jpTakeLevelThumbnail();
+            s_reopening = false;
+        });
+        return;
+    }
     if (!pause) {
         // ポーズ画面を出すと Level Thumbnails の撮影ボタンができる
         pl->pauseGame(false);

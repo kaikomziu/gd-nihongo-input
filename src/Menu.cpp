@@ -182,7 +182,21 @@ struct LinkMod {
 };
 LinkMod const kLinkMods[] = {
     {"cdc.level_thumbnails", "Level Thumbnails", "レベルの画像（サムネイル）を表示・撮影する MOD", "Shows and takes level thumbnails"},
+    {"eclipse.eclipse-menu", "Eclipse", "チート・便利機能のメニュー", "Hack / utility menu"},
+    {"thesillydoggo.qolmod", "QOLMod", "チート・便利機能のメニュー", "Hack / utility menu"},
 };
+
+// 「ほかの MOD 優先」のチェック項目（連携タブの全般に出す）
+ToggleDef const kDeferToggle{"defer-other-mods", Tab::Link, "", "", "ほかの MOD で ON の機能は動かさない", "Let other mods win",
+    "Eclipse・QOLMod で同じ機能が ON なら、この MOD の側は止める", "If Eclipse or QOLMod already has the same feature on, this mod's version stays off"};
+
+// 設定名から、メニューでの名前を探す
+std::string toggleName(std::string_view key) {
+    for (auto const& d : kToggles) {
+        if (key == d.key) return ja() ? d.ja : d.en;
+    }
+    return std::string(key);
+}
 
 std::vector<LinkMod const*> loadedLinkMods() {
     std::vector<LinkMod const*> out;
@@ -198,7 +212,7 @@ bool flagFor(std::string const& key) {
         auto lt = ltMod();
         return lt && lt->getSettingValue<bool>(key.substr(3));
     }
-    return jp::flag(key);
+    return jp::rawFlag(key);
 }
 
 // メニューを開くキーの候補
@@ -608,7 +622,7 @@ protected:
         char const* lastSec = nullptr;
         for (auto const& d : kToggles) {
             if (d.tab != tab) continue;
-            if (d.parent && !jp::flag(d.parent)) continue;
+            if (d.parent && !jp::rawFlag(d.parent)) continue;
             // Level Thumbnails 連携の項目は、Level Thumbnails が入っているときだけ
             if (std::string_view(d.key).starts_with("lt-") && !ltMod()) continue;
             if (!lastSec || std::string_view(lastSec) != d.secJa) {
@@ -758,7 +772,7 @@ protected:
 
     void listPlay() {
         this->listFromTable(Tab::Play);
-        if (jp::flag("show-keys")) {
+        if (jp::rawFlag("show-keys")) {
             this->section(tr("キー表示", "Input display"));
             char const* corners[4][2] = {{"左下", "Bottom left"}, {"右下", "Bottom right"}, {"左上", "Top left"}, {"右上", "Top right"}};
             int corner = std::clamp(int(jp::integer("keys-pos")), 0, 3);
@@ -778,7 +792,7 @@ protected:
 
     void listPractice() {
         this->listFromTable(Tab::Practice);
-        if (jp::flag("save-replays") && jp::flag("replay-mic")) {
+        if (jp::rawFlag("save-replays") && jp::rawFlag("replay-mic")) {
             this->stepper(tr("リプレイの声の大きさ", "Replay voice volume"), tr("0.00〜2.00（再生するとき）", "0.00 - 2.00 (when playing back)"),
                 fmt::format("{:.2f}", jp::num("replay-mic-volume")), 13);
             this->text(tr("声は、記録した挑戦のあいだだけ録ります（ポーズ中は録りません）。\nリプレイのフォルダに .kpr と同じ名前の .wav で保存されます",
@@ -822,8 +836,9 @@ protected:
 
     // 連携タブの上の小タブ（入っている MOD ごと）
     float buildLinkTabs() {
+        // 先頭は「全般」（nullptr）、そのあとに入っている MOD
         auto mods = loadedLinkMods();
-        if (mods.empty()) return 0.f;
+        mods.insert(mods.begin(), nullptr);
         if (m_linkSub >= int(mods.size())) m_linkSub = 0;
         float x = bodyX() + 10.f;
         float top = kHeight - kPad - kHeaderH - 4.f;
@@ -833,7 +848,7 @@ protected:
         m_body->addChild(menu, 3);
         for (int i = 0; i < int(mods.size()); ++i) {
             bool sel = i == m_linkSub;
-            auto label = makeLabel(mods[i]->name, "bigFont.fnt", 0.32f, 140.f, sel ? ccColor3B{255, 255, 255} : ccColor3B{175, 175, 190});
+            auto label = makeLabel(mods[i] ? mods[i]->name : tr("全般", "General"), "bigFont.fnt", 0.32f, 140.f, sel ? ccColor3B{255, 255, 255} : ccColor3B{175, 175, 190});
             float w = label->getScaledContentSize().width + 20.f;
             auto node = CCNode::create();
             node->setContentSize({w, h});
@@ -864,20 +879,64 @@ protected:
 
     void listLink() {
         auto mods = loadedLinkMods();
-        if (mods.empty()) {
+        mods.insert(mods.begin(), nullptr);
+        int sub = std::clamp(m_linkSub, 0, int(mods.size()) - 1);
+        if (!mods[sub]) return this->listLinkGeneral();
+        std::string_view id = mods[sub]->id;
+        if (id == "cdc.level_thumbnails") this->listLinkLevelThumbnails();
+        else if (id == "eclipse.eclipse-menu") this->listLinkOverlaps(true);
+        else if (id == "thesillydoggo.qolmod") this->listLinkOverlaps(false);
+    }
+
+    // 全般: ほかの MOD 優先の設定と、いまかぶっている機能
+    void listLinkGeneral() {
+        this->section(tr("ほかの MOD とかぶる機能", "Features other mods also have"));
+        this->toggle(kDeferToggle);
+        bool defer = jp::rawFlag("defer-other-mods");
+        int shown = 0;
+        for (auto const& r : jpOverlapRows()) {
+            if (r.eclipse != 1 && r.qol != 1) continue;
+            std::string by = r.eclipse == 1 && r.qol == 1 ? "Eclipse・QOLMod" : r.eclipse == 1 ? "Eclipse" : "QOLMod";
+            bool mine = jp::rawFlag(r.key);
+            std::string state = !mine ? std::string(tr("こちらは OFF", "off here"))
+                              : defer ? std::string(tr("こちらは止めています", "stopped here"))
+                                      : std::string(tr("両方で動いています（二重）", "running in both"));
+            this->text(fmt::format("{}: {} {}  →  {}", toggleName(r.key), by, tr("で ON", "on"), state), 0.5f,
+                mine && !defer ? ccColor3B{255, 170, 120} : ccColor3B{220, 220, 230});
+            ++shown;
+        }
+        if (shown == 0) {
+            this->text(tr("いま Eclipse・QOLMod で ON になっている、かぶる機能はありません",
+                          "No overlapping features are on in Eclipse or QOLMod right now"), 0.48f, kSubText);
+        }
+        this->text(tr("Noclip・スピードハック・当たり判定・細かい％・すぐリスポーン・死亡エフェクト・トレイル・アイコン・\n開始位置・練習の一発クリア・スライダー・ズーム・曲の自動 DL・自動 LDM などが対象です",
+                      "Covers noclip, speedhack, hitboxes, accurate %, respawn, death effect, trail, icons,\nstart positions, practice completion, slider, zoom, song download, auto LDM and more"), 0.42f, kSubText);
+
+        if (!ltMod()) {
             this->section(tr("連携できる MOD", "Supported mods"));
-            this->text(tr("下の MOD を入れると、ここにその MOD のタブができます",
-                          "Install one of these mods and its tab will show up here"), 0.48f, kSubText);
+            this->text(tr("下の MOD を入れると、ここにその MOD のタブができます", "Install one of these mods and its tab will show up here"), 0.48f, kSubText);
             for (auto const& m : kLinkMods) {
                 this->text(fmt::format("{}: {}", m.name, ja() ? m.dJa : m.dEn), 0.5f, {220, 220, 230});
             }
-            this->text(tr("Level Thumbnails は、今の GD に対応した版があれば Geode から入れられます（まだなければそう表示します）",
-                          "Level Thumbnails can be installed from Geode when a version for your GD exists"), 0.45f, kSubText);
             this->buttonRow({{tr("Level Thumbnails を入れる", "Get Level Thumbnails"), menu_selector(KaruwakaMenu::onLevelThumbnails)}}, "GJ_button_01.png");
-            return;
         }
-        std::string_view id = mods[std::clamp(m_linkSub, 0, int(mods.size()) - 1)]->id;
-        if (id == "cdc.level_thumbnails") this->listLinkLevelThumbnails();
+    }
+
+    // Eclipse・QOLMod: かぶる機能と、その MOD での ON/OFF
+    void listLinkOverlaps(bool eclipse) {
+        char const* name = eclipse ? "Eclipse" : "QOLMod";
+        this->section(ja() ? fmt::format("{} とかぶる機能", name).c_str() : fmt::format("Features shared with {}", name).c_str());
+        bool defer = jp::rawFlag("defer-other-mods");
+        for (auto const& r : jpOverlapRows()) {
+            int st = eclipse ? r.eclipse : r.qol;
+            if (st < 0) continue;
+            bool mine = jp::rawFlag(r.key);
+            std::string here = !mine ? std::string(tr("OFF", "off")) : (st == 1 && defer) ? std::string(tr("止めています", "stopped")) : std::string(tr("ON", "on"));
+            this->text(fmt::format("{}   {}: {}   karuwaka: {}", toggleName(r.key), name, st == 1 ? "ON" : "OFF", here), 0.5f,
+                st == 1 ? ccColor3B{255, 214, 120} : ccColor3B{200, 200, 210});
+        }
+        this->text(tr("「全般」の「ほかの MOD で ON の機能は動かさない」が ON なら、ここで ON のものは karuwaka 側では動きません",
+                      "With \"Let other mods win\" on (General), features that are on here stay off in karuwaka"), 0.42f, kSubText);
     }
 
     void listLinkLevelThumbnails() {
@@ -986,7 +1045,7 @@ protected:
         auto mod = Mod::get();
         std::string json = "{\"karuwaka-super-mod\":1";
         for (auto const& d : kToggles) {
-            json += fmt::format(",\"{}\":{}", d.key, jp::flag(d.key) ? "true" : "false");
+            json += fmt::format(",\"{}\":{}", d.key, jp::rawFlag(d.key) ? "true" : "false");
         }
         json += fmt::format(",\"font\":\"{}\"", jp::text("font"));
         json += fmt::format(",\"font-scale\":{:.2f}", jp::num("font-scale"));
@@ -1315,6 +1374,11 @@ protected:
             if (setting == "show-hitboxes") {
                 Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             }
+        }
+        else if (setting == "defer-other-mods") {
+            jpApplyEditorPatches();
+            jpApplyHitboxes();
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
         }
         else if (setting == "save-replays" || setting == "replay-mic") {
             // 子の項目（マイク・声の大きさ）を開く・閉じる

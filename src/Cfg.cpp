@@ -32,9 +32,17 @@ T const& cached(std::string_view key) {
 
 } // namespace
 
+bool jpOtherModHas(std::string_view key); // ModConflicts.cpp
+
 namespace jp {
 
-bool flag(std::string_view key) { return cached<bool>(key); }
+bool rawFlag(std::string_view key) { return cached<bool>(key); }
+
+bool flag(std::string_view key) {
+    bool v = cached<bool>(key);
+    if (v && key != "defer-other-mods" && cached<bool>("defer-other-mods") && jpOtherModHas(key)) return false;
+    return v;
+}
 double num(std::string_view key) { return cached<double>(key); }
 int64_t integer(std::string_view key) { return cached<int64_t>(key); }
 std::string const& text(std::string_view key) { return cached<std::string>(key); }

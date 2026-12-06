@@ -43,3 +43,13 @@ void jpApplyHitboxes();
 
 // 「日本語入力」の設定が変わったとき、いま選んでいる入力欄に反映する（InputHook.cpp）
 void jpApplyImeSetting();
+
+// ModConflicts.cpp: ほかの MOD とかぶる機能の状態（-1: その MOD・機能なし / 0: OFF / 1: ON）
+#include <string>
+#include <vector>
+struct JpOverlapRow {
+    std::string key;
+    int eclipse;
+    int qol;
+};
+std::vector<JpOverlapRow> jpOverlapRows();

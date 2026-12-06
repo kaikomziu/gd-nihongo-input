@@ -10,7 +10,10 @@
 
 namespace jp {
 
+// ON/OFF の設定。「ほかの MOD で ON の機能は動かさない」が ON なら、ほかの MOD で ON のものは false になる
 bool flag(std::string_view key);
+// 本人が付けたままの値（メニューの表示用）
+bool rawFlag(std::string_view key);
 double num(std::string_view key);
 int64_t integer(std::string_view key);
 std::string const& text(std::string_view key);

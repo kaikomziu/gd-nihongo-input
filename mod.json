@@ -5,13 +5,19 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.36.0",
+	"version": "v0.37.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
 		"sprites": ["resources/*.png"]
 	},
 	"tags": ["interface", "online", "utility"],
+	"dependencies": {
+		"eclipse.eclipse-menu": {
+			"version": ">=1.9.2",
+			"required": false
+		}
+	},
 	"settings": {
 		"ime": {
 			"type": "bool",
@@ -104,6 +110,12 @@
 			"default": 1.0,
 			"min": 0.0,
 			"max": 2.0
+		},
+		"defer-other-mods": {
+			"type": "bool",
+			"name": "Let other mods win",
+			"description": "If the same feature is already on in Eclipse or QOLMod, don't run this mod's version.",
+			"default": true
 		},
 		"lt-hide-overlay": {
 			"type": "bool",

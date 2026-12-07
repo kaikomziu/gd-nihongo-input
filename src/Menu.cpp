@@ -352,6 +352,154 @@ CCLabelBMFont* makeLabel(char const* text, char const* font, float scale, float 
     return l;
 }
 
+// 横にスクロールできる小タブの段（連携タブ）
+// 見えている範囲だけを表示し、ドラッグ・マウスホイールで横に動かす。押したかどうかは自分で判定する
+// （隠れているタブを押してしまわないように）。
+class LinkTabBar : public CCLayer {
+    CCNode* m_content = nullptr;
+    std::vector<std::pair<float, float>> m_spans; // タブの左端と幅
+    float m_viewW = 0.f, m_h = 0.f, m_contentW = 0.f;
+    float m_offset = 0.f;
+    CCPoint m_touchStart{};
+    float m_offsetStart = 0.f;
+    bool m_moved = false;
+    std::function<void(int)> m_onSelect;
+    std::function<void(float)> m_onScroll;
+
+public:
+    static LinkTabBar* create(std::vector<std::string> const& names, int selected, float viewW, float offset,
+                              std::function<void(int)> onSelect, std::function<void(float)> onScroll) {
+        auto ret = new LinkTabBar();
+        if (ret->init()) {
+            ret->autorelease();
+            ret->setup(names, selected, viewW, offset, std::move(onSelect), std::move(onScroll));
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+
+    void setup(std::vector<std::string> const& names, int selected, float viewW, float offset,
+               std::function<void(int)> onSelect, std::function<void(float)> onScroll) {
+        m_onSelect = std::move(onSelect);
+        m_onScroll = std::move(onScroll);
+        m_viewW = viewW;
+        m_h = 20.f;
+        this->setContentSize({viewW, m_h});
+        this->ignoreAnchorPointForPosition(false);
+        this->setAnchorPoint({0.f, 0.f});
+
+        // 見える範囲で切り取る
+        auto stencil = CCLayerColor::create({255, 255, 255, 255}, viewW, m_h + 4.f);
+        stencil->setPosition({0.f, -2.f});
+        auto clip = CCClippingNode::create(stencil);
+        this->addChild(clip);
+        m_content = CCNode::create();
+        clip->addChild(m_content);
+
+        float x = 0.f;
+        for (int i = 0; i < int(names.size()); ++i) {
+            bool sel = i == selected;
+            auto label = makeLabel(names[i].c_str(), "bigFont.fnt", 0.28f, 130.f, sel ? ccColor3B{255, 255, 255} : ccColor3B{175, 175, 190});
+            float w = label->getScaledContentSize().width + 16.f;
+            auto plate = panel(w, m_h, sel ? 220 : 80, sel ? ccColor3B{45, 42, 60} : ccColor3B{0, 0, 0});
+            plate->setPosition({x, 0.f});
+            m_content->addChild(plate);
+            if (sel) {
+                auto line = CCLayerColor::create({kAccent.r, kAccent.g, kAccent.b, 255}, w - 10.f, 2.f);
+                line->setPosition({x + 5.f, 2.f});
+                m_content->addChild(line);
+            }
+            label->setPosition({x + 8.f, m_h / 2 + 1.f});
+            m_content->addChild(label);
+            m_spans.push_back({x, w});
+            x += w + 4.f;
+        }
+        m_contentW = std::max(0.f, x - 4.f);
+        // 選んでいるタブが見えるように
+        m_offset = offset;
+        if (selected >= 0 && selected < int(m_spans.size())) {
+            auto [sx, sw] = m_spans[selected];
+            if (sx < m_offset) m_offset = sx;
+            if (sx + sw > m_offset + m_viewW) m_offset = sx + sw - m_viewW;
+        }
+        this->applyOffset();
+
+        // はみ出しているときは、端に「まだある」の印
+        if (m_contentW > m_viewW) {
+            auto hint = makeLabel(jp::translateEnabled() ? "ドラッグ・ホイールで横に動かせます" : "Drag or scroll to see more", "chatFont.fnt", 0.4f, viewW, {140, 140, 155});
+            hint->setAnchorPoint({1.f, 0.5f});
+            hint->setPosition({viewW, -6.f});
+            this->addChild(hint);
+        }
+        this->setTouchEnabled(true);
+        this->setMouseEnabled(true);
+    }
+
+    void applyOffset() {
+        m_offset = std::clamp(m_offset, 0.f, std::max(0.f, m_contentW - m_viewW));
+        m_content->setPositionX(-m_offset);
+        if (m_onScroll) m_onScroll(m_offset);
+    }
+
+    void registerWithTouchDispatcher() override {
+        CCTouchDispatcher::get()->addTargetedDelegate(this, -520, true);
+    }
+
+    bool inside(CCPoint world) {
+        auto p = this->convertToNodeSpace(world);
+        return p.x >= 0 && p.x <= m_viewW && p.y >= -2.f && p.y <= m_h + 2.f;
+    }
+
+    // いちばん上にある画面がこのメニューのときだけ反応する
+    bool onTop() {
+        auto scene = CCDirector::sharedDirector()->getRunningScene();
+        if (!scene || !scene->getChildren() || scene->getChildrenCount() == 0) return false;
+        CCNode* top = nullptr;
+        for (auto child : CCArrayExt<CCNode*>(scene->getChildren())) {
+            if (child->isVisible() && (!top || child->getZOrder() >= top->getZOrder())) top = child;
+        }
+        for (CCNode* n = this; n; n = n->getParent()) if (n == top) return true;
+        return false;
+    }
+
+    bool ccTouchBegan(CCTouch* touch, CCEvent*) override {
+        if (!this->isVisible() || !inside(touch->getLocation()) || !onTop()) return false;
+        m_touchStart = touch->getLocation();
+        m_offsetStart = m_offset;
+        m_moved = false;
+        return true;
+    }
+
+    void ccTouchMoved(CCTouch* touch, CCEvent*) override {
+        float dx = touch->getLocation().x - m_touchStart.x;
+        if (std::abs(dx) > 4.f) m_moved = true;
+        if (m_moved) {
+            m_offset = m_offsetStart - dx;
+            this->applyOffset();
+        }
+    }
+
+    void ccTouchEnded(CCTouch* touch, CCEvent*) override {
+        if (m_moved) return;
+        // 押した場所のタブ
+        float x = this->convertToNodeSpace(touch->getLocation()).x + m_offset;
+        for (int i = 0; i < int(m_spans.size()); ++i) {
+            if (x >= m_spans[i].first && x <= m_spans[i].first + m_spans[i].second) {
+                if (m_onSelect) m_onSelect(i);
+                return;
+            }
+        }
+    }
+
+    bool scrollWheel(float y, float x) override {
+        if (!this->isVisible() || !inside(geode::cocos::getMousePos()) || m_contentW <= m_viewW) return false;
+        m_offset += (std::abs(x) > std::abs(y) ? x : y) * 0.6f;
+        this->applyOffset();
+        return true;
+    }
+};
+
 class KaruwakaMenu : public Popup, public LevelManagerDelegate, public UploadActionDelegate {
 protected:
     Tab m_tab = Tab::General;
@@ -1165,39 +1313,29 @@ protected:
     int m_linkSub = 0; // 連携タブで選んでいる MOD（入っているものの中の番号）
 
     // 連携タブの上の小タブ（入っている MOD ごと）
+    float m_linkScroll = 0.f; // 小タブの段の横のスクロール位置（作り直しても戻す）
+
     float buildLinkTabs() {
         // 先頭は「全般」（nullptr）、そのあとに入っている MOD
         auto mods = loadedLinkMods();
         mods.insert(mods.begin(), nullptr);
         if (m_linkSub >= int(mods.size())) m_linkSub = 0;
+        std::vector<std::string> names;
+        for (auto m : mods) names.push_back(m ? m->name : tr("全般", "General"));
         float x = bodyX() + 10.f;
         float top = kHeight - kPad - kHeaderH - 4.f;
         float h = 20.f;
-        auto menu = CCMenu::create();
-        menu->setPosition({0, 0});
-        m_body->addChild(menu, 3);
-        for (int i = 0; i < int(mods.size()); ++i) {
-            bool sel = i == m_linkSub;
-            auto label = makeLabel(mods[i] ? mods[i]->name : tr("全般", "General"), "bigFont.fnt", 0.32f, 140.f, sel ? ccColor3B{255, 255, 255} : ccColor3B{175, 175, 190});
-            float w = label->getScaledContentSize().width + 20.f;
-            auto node = CCNode::create();
-            node->setContentSize({w, h});
-            node->addChild(panel(w, h, sel ? 220 : 80, sel ? ccColor3B{45, 42, 60} : ccColor3B{0, 0, 0}));
-            if (sel) {
-                auto bar = CCLayerColor::create({kAccent.r, kAccent.g, kAccent.b, 255}, w - 12.f, 2.f);
-                bar->setPosition({6.f, 2.f});
-                node->addChild(bar);
-            }
-            label->setPosition({10.f, h / 2 + 1.f});
-            node->addChild(label);
-            auto btn = CCMenuItemSpriteExtra::create(node, this, menu_selector(KaruwakaMenu::onLinkSub));
-            btn->setTag(i);
-            btn->m_scaleMultiplier = 1.03f;
-            btn->setPosition({x + w / 2, top - h / 2});
-            menu->addChild(btn);
-            x += w + 4.f;
-        }
-        return h + 6.f;
+        Ref<KaruwakaMenu> self = this;
+        auto bar = LinkTabBar::create(names, m_linkSub, bodyW() - 20.f, m_linkScroll,
+            [self](int i) {
+                if (i == self->m_linkSub) return;
+                self->m_linkSub = i;
+                Loader::get()->queueInMainThread([self] { self->buildBody(); });
+            },
+            [this](float off) { m_linkScroll = off; });
+        bar->setPosition({x, top - h});
+        m_body->addChild(bar, 3);
+        return h + 14.f;
     }
 
     void onLinkSub(CCObject* sender) {

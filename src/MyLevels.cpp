@@ -30,15 +30,55 @@ struct MyLevel {
     int id = 0;
     std::string name;
     std::string creator;
+    std::string face; // 難易度の顔の画像名（登録したときの。古い登録には空）
+    int stars = 0;
+    int coins = 0;
 };
+
+// レベルの難易度の顔の画像名（00 未評価、01〜05 イージー〜インセイン、06〜10 デーモン、auto オート）
+std::string faceFrame(GJGameLevel* level) {
+    if (level->m_autoLevel) return "difficulty_auto_btn_001.png";
+    if (level->m_demon.value() != 0) {
+        int d = 6; // ハードデーモン
+        switch (level->m_demonDifficulty) {
+            case 3: d = 7; break;  // イージー
+            case 4: d = 8; break;  // ミディアム
+            case 5: d = 9; break;  // インセイン
+            case 6: d = 10; break; // エクストリーム
+        }
+        return fmt::format("difficulty_{:02}_btn_001.png", d);
+    }
+    int idx = level->m_ratings > 0 ? level->m_ratingsSum / level->m_ratings : 0;
+    return fmt::format("difficulty_{:02}_btn_001.png", std::clamp(idx, 0, 5));
+}
+
+// 難易度などの情報を持っているレベルか（ダウンロード済み・検索結果）
+bool hasRating(GJGameLevel* level) {
+    return level->m_autoLevel || level->m_demon.value() != 0 || level->m_ratings > 0;
+}
 
 std::vector<MyLevel> loadList() {
     std::vector<MyLevel> out;
     for (auto const& line : Mod::get()->getSavedValue<std::vector<std::string>>("mylevels", {})) {
-        auto a = line.find('|'), b = line.find('|', a + 1);
-        if (a == std::string::npos || b == std::string::npos) continue;
-        int id = std::atoi(line.substr(0, a).c_str());
-        if (id > 0) out.push_back({id, line.substr(a + 1, b - a - 1), line.substr(b + 1)});
+        // 「ID|名前|作者|顔|星|コイン」（後ろの 3 つは古い登録にはない）
+        std::vector<std::string> parts;
+        size_t start = 0;
+        while (true) {
+            auto bar = line.find('|', start);
+            parts.push_back(line.substr(start, bar == std::string::npos ? std::string::npos : bar - start));
+            if (bar == std::string::npos) break;
+            start = bar + 1;
+        }
+        if (parts.size() < 3) continue;
+        int id = std::atoi(parts[0].c_str());
+        if (id <= 0) continue;
+        MyLevel lv{id, parts[1], parts[2]};
+        if (parts.size() >= 6) {
+            lv.face = parts[3];
+            lv.stars = std::atoi(parts[4].c_str());
+            lv.coins = std::atoi(parts[5].c_str());
+        }
+        out.push_back(lv);
     }
     return out;
 }
@@ -50,7 +90,7 @@ void saveList(std::vector<MyLevel> const& list) {
             for (auto& c : s) if (c == '|') c = '/';
             return s;
         };
-        lines.push_back(fmt::format("{}|{}|{}", l.id, clean(l.name), clean(l.creator)));
+        lines.push_back(fmt::format("{}|{}|{}|{}|{}|{}", l.id, clean(l.name), clean(l.creator), l.face, l.stars, l.coins));
     }
     Mod::get()->setSavedValue("mylevels", lines);
     g_changed = true;
@@ -61,7 +101,8 @@ bool addLevel(GJGameLevel* level) {
     if (!level || level->m_levelID.value() <= 0) return false;
     auto list = loadList();
     for (auto const& l : list) if (l.id == level->m_levelID.value()) return false;
-    list.push_back({level->m_levelID.value(), std::string(level->m_levelName), std::string(level->m_creatorName)});
+    list.push_back({level->m_levelID.value(), std::string(level->m_levelName), std::string(level->m_creatorName),
+                    hasRating(level) ? faceFrame(level) : std::string(), level->m_stars.value(), level->m_coins});
     saveList(list);
     return true;
 }
@@ -423,6 +464,18 @@ class $modify(MLLevelPage, LevelPage) {
         m_fields->hidden.clear();
         if (auto old = this->getChildByID("my-levels-plus"_spr)) old->removeFromParent();
         if (auto old = this->getChildByID("my-levels-tag"_spr)) old->removeFromParent();
+        // 登録レベル用に変えたコイン・星の見た目を戻しておく（このページが公式レベルに使い回されるため）
+        if (m_coins) {
+            for (auto obj : CCArrayExt<CCObject*>(m_coins)) {
+                if (auto coin = typeinfo_cast<CCSprite*>(obj)) {
+                    coin->setColor({255, 255, 255});
+                    coin->setOpacity(255);
+                    coin->setVisible(true);
+                }
+            }
+        }
+        if (m_starsSprite) m_starsSprite->setVisible(true);
+        if (m_starsLabel) m_starsLabel->setVisible(true);
 
         LevelPage::updateDynamicPage(level);
         auto win = CCDirector::sharedDirector()->getWinSize();
@@ -460,13 +513,88 @@ class $modify(MLLevelPage, LevelPage) {
             return;
         }
 
-        // 登録したレベルのページには、小さく「マイレベル」と出す
+        // 登録したレベルのページ: 公式レベル用の表示を、そのレベルの本当の情報で上書きする
         if (level && level->m_levelType != GJLevelType::Main && level->m_levelID.value() > 0) {
+            this->fixForOnlineLevel(level);
             auto tag = CCLabelBMFont::create(tr("マイレベル", "My level"), "goldFont.fnt");
             tag->setID("my-levels-tag"_spr);
             tag->setScale(0.5f);
             tag->setPosition({win.width / 2, win.height - 52.f});
             this->addChild(tag, 20);
+        }
+    }
+
+    void fixForOnlineLevel(GJGameLevel* level) {
+        // 登録したときに保存した情報（ダウンロードしていないレベルはこちらを使う）
+        MyLevel saved;
+        for (auto const& l : loadList()) if (l.id == level->m_levelID.value()) saved = l;
+        bool live = hasRating(level);
+        std::string face = live ? faceFrame(level) : (saved.face.empty() ? "difficulty_00_btn_001.png" : saved.face);
+        int stars = live ? level->m_stars.value() : saved.stars;
+        int coins = live ? level->m_coins : saved.coins;
+
+        // 難易度の顔
+        if (m_difficultySprite) {
+            if (auto frame = CCSpriteFrameCache::sharedSpriteFrameCache()->spriteFrameByName(face.c_str())) {
+                m_difficultySprite->setDisplayFrame(frame);
+            }
+        }
+        // 星
+        if (m_starsLabel) m_starsLabel->setString(fmt::format("{}", stars).c_str());
+        if (m_starsSprite) m_starsSprite->setVisible(stars > 0);
+        if (m_starsLabel) m_starsLabel->setVisible(stars > 0);
+        // コイン: そのレベルにある数だけ出して、取ったものは明るく
+        if (m_coins) {
+            auto gsm = GameStatsManager::sharedState();
+            for (int i = 0; i < int(m_coins->count()); ++i) {
+                auto coin = typeinfo_cast<CCSprite*>(m_coins->objectAtIndex(unsigned(i)));
+                if (!coin) continue;
+                bool exists = i < coins;
+                coin->setVisible(exists);
+                if (!exists) continue;
+                auto key = level->getCoinKey(i + 1);
+                bool got = gsm->hasUserCoin(key) || gsm->hasPendingUserCoin(key);
+                coin->setColor(got ? ccColor3B{255, 255, 255} : ccColor3B{90, 90, 90});
+                coin->setOpacity(got ? 255 : 200);
+            }
+        }
+        // オーブ:「取った数 / もらえる数」。もらえないレベルなら隠す
+        int total = live ? GameStatsManager::sharedState()->getBaseCurrencyForLevel(level) : 0;
+        int got = live ? GameStatsManager::sharedState()->getAwardedCurrencyForLevel(level, 0) : 0;
+        this->fixOrbs(this, total, got);
+    }
+
+    // 「数字/数字」のラベル（オーブ）を探して直す。すぐ右にあるオーブの絵も一緒に隠す
+    void fixOrbs(CCNode* node, int total, int got) {
+        if (!node || !node->getChildren()) return;
+        auto children = CCArrayExt<CCNode*>(node->getChildren());
+        for (size_t i = 0; i < children.size(); ++i) {
+            auto child = children[i];
+            if (auto label = typeinfo_cast<CCLabelBMFont*>(child)) {
+                std::string text = label->getString();
+                auto slash = text.find('/');
+                bool isRatio = slash != std::string::npos && slash > 0 && slash + 1 < text.size()
+                    && std::all_of(text.begin(), text.end(), [](char c) { return std::isdigit((unsigned char)c) || c == '/'; });
+                if (isRatio) {
+                    if (total > 0) {
+                        label->setString(fmt::format("{}/{}", got, total).c_str());
+                        label->setVisible(true);
+                    }
+                    else {
+                        label->setVisible(false);
+                        // 次の子がオーブの絵（スプライト）なら隠す
+                        if (i + 1 < children.size()) {
+                            if (auto icon = typeinfo_cast<CCSprite*>(children[i + 1]); icon && !typeinfo_cast<CCLabelBMFont*>(icon)) {
+                                icon->setVisible(false);
+                                m_fields->hidden.push_back(icon);
+                            }
+                        }
+                        m_fields->hidden.push_back(label);
+                    }
+                    continue;
+                }
+            }
+            this->fixOrbs(child, total, got);
         }
     }
 

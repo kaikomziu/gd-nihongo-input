@@ -406,10 +406,6 @@ class $modify(LTLevelInfoLayer, LevelInfoLayer) {
 
 // 公式レベルを選ぶ画面にも K++ ボタン（いま表示している公式レベルのツールを開く）
 class $modify(LTLevelSelectLayer, LevelSelectLayer) {
-    struct Fields {
-        CCMenuItemSpriteExtra* plusBtn = nullptr;
-    };
-
     bool init(int page) {
         if (!LevelSelectLayer::init(page)) return false;
         auto win = CCDirector::sharedDirector()->getWinSize();
@@ -422,38 +418,9 @@ class $modify(LTLevelSelectLayer, LevelSelectLayer) {
         btn->setID("level-tools-button"_spr);
         btn->setPosition({28.f, win.height - 72.f});
         menu->addChild(btn);
-
-        // 最後のページにだけ出す「＋」（マイレベル）
-        CCNode* plusSpr = CircleButtonSprite::createWithSpriteFrameName("GJ_plusBtn_001.png", 1.f, CircleBaseColor::Green, CircleBaseSize::Medium);
-        if (!plusSpr) plusSpr = ButtonSprite::create("+", "bigFont.fnt", "GJ_button_01.png", 1.f); // 画像がないときの代わり
-        auto plus = CCMenuItemSpriteExtra::create(plusSpr, this, menu_selector(LTLevelSelectLayer::onMyLevels));
-        plus->setID("my-levels-button"_spr);
-        plus->setPosition({win.width / 2, win.height / 2 - 10.f});
-        plus->setVisible(false);
-        menu->addChild(plus);
-        auto plusLabel = CCLabelBMFont::create(tr("マイレベル", "My levels"), "bigFont.fnt");
-        plusLabel->setScale(0.4f);
-        plusLabel->setPosition({plusSpr->getContentSize().width / 2, -12.f});
-        plus->addChild(plusLabel);
-        m_fields->plusBtn = plus;
-        this->schedule(schedule_selector(LTLevelSelectLayer::updatePlus), 0.1f);
+        // マイレベルの「＋」は、ページとして MyLevels.cpp が足す
         return true;
     }
-
-    // いまのページが最後のページか
-    void updatePlus(float) {
-        auto btn = m_fields->plusBtn;
-        auto scroll = m_scrollLayer;
-        if (!btn || !scroll || !scroll->m_pages || scroll->m_pages->count() == 0) return;
-        int n = int(scroll->m_pages->count());
-        // ページの数は使い回しの数なので、レベルの数（＋近日公開）は m_dynamicObjects などで数える
-        int total = n;
-        if (auto objs = scroll->m_dynamicObjects; objs && objs->count() > 0) total = int(objs->count());
-        int idx = ((scroll->m_page % total) + total) % total;
-        btn->setVisible(idx == total - 1);
-    }
-
-    void onMyLevels(CCObject*) { jpOpenMyLevels(); }
 
     // いま真ん中に出ているページの公式レベル
     GJGameLevel* currentLevel() {
@@ -473,7 +440,9 @@ class $modify(LTLevelSelectLayer, LevelSelectLayer) {
         }
         if (!level) return nullptr;
         int id = level->m_levelID.value();
-        if (id <= 0) return nullptr; // 「近日公開」などのページ
+        if (id <= 0) return nullptr; // 「近日公開」「＋」などのページ
+        // マイレベルのページは、そのレベルのまま
+        if (level->m_levelType != GJLevelType::Main) return level;
         // プレイやリプレイに使えるよう、レベルの中身まで入ったものを取り直す
         return GameLevelManager::sharedState()->getMainLevel(id, false);
     }

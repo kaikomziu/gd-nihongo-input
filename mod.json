@@ -5,7 +5,7 @@
 	},
 	"id": "karuwaka.nihongo-input",
 	"name": "karuwaka super mod++",
-	"version": "v0.64.0",
+	"version": "v0.65.0",
 	"developer": "karuwaka",
 	"description": "Type Japanese with your IME and display it. Shared with other players who have this mod.",
 	"resources": {
@@ -407,6 +407,7 @@
 			"description": "Use icons and colors you haven't unlocked yet.",
 			"default": false
 		},
+		"my-levels": {"type": "bool", "name": "My levels pages", "description": "Show your registered levels as pages after the official levels, with a + page at the end.", "default": true},
 		"auto-ldm": {
 			"type": "bool",
 			"name": "Auto low detail mode",

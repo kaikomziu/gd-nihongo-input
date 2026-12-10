@@ -1,9 +1,14 @@
 // マイレベル（好きなレベルを登録しておく場所）
 //
-// 公式レベルを選ぶ画面の最後のページに出る「＋」や、K++ ツールの「マイレベルに追加」から使う。
+// 公式レベルを選ぶ画面で、公式レベルのページの後ろに、登録したレベルを公式レベルと同じ見た目のページで並べる。
+// いちばん後ろは「＋」のページで、押すと登録・並べ替え・削除の画面が開く。
+// （BoomScrollLayer がページの一覧を作るときに、登録したレベルと「＋」の目印を足している）
+// K++ ツールの「マイレベルに追加」からも登録できる。
 // レベルの ID・名前・作者を saved value「mylevels」に「ID|名前|作者」の一覧で残す。
 // 「遊ぶ」は、ダウンロード済みならそのまま、まだなら ID で検索してからレベル画面を開く。
 #include <Geode/Geode.hpp>
+#include <Geode/modify/BoomScrollLayer.hpp>
+#include <Geode/modify/LevelPage.hpp>
 #include <Geode/ui/Notification.hpp>
 #include <Geode/ui/TextInput.hpp>
 
@@ -11,9 +16,14 @@
 
 using namespace geode::prelude;
 
+int jpMyLevelsPlusPage(); // 下で定義:「＋」のページの番号
+
 namespace {
 
 bool ja() { return jp::flag("translate"); }
+
+constexpr int kPlusId = -200;   // 「＋」のページの目印にするレベル ID
+bool g_changed = false;         // マイレベルの一覧を変えたか（閉じたら画面を作り直す）
 char const* tr(char const* jaText, char const* enText) { return ja() ? jaText : enText; }
 
 struct MyLevel {
@@ -43,6 +53,7 @@ void saveList(std::vector<MyLevel> const& list) {
         lines.push_back(fmt::format("{}|{}|{}", l.id, clean(l.name), clean(l.creator)));
     }
     Mod::get()->setSavedValue("mylevels", lines);
+    g_changed = true;
 }
 
 // 登録する（もうあれば false）
@@ -322,6 +333,19 @@ class MyLevelsPopup : public Popup {
         this->refresh();
     }
 
+    void onClose(CCObject* sender) override {
+        Popup::onClose(sender);
+        // 公式レベルの画面で一覧を変えたら、ページを作り直して「＋」のページを開く
+        if (!g_changed) return;
+        g_changed = false;
+        auto scene = CCDirector::sharedDirector()->getRunningScene();
+        if (scene && scene->getChildByType<LevelSelectLayer>(0)) {
+            Loader::get()->queueInMainThread([] {
+                CCDirector::sharedDirector()->replaceScene(LevelSelectLayer::scene(jpMyLevelsPlusPage()));
+            });
+        }
+    }
+
 public:
     static MyLevelsPopup* create() {
         auto ret = new MyLevelsPopup();
@@ -352,3 +376,110 @@ void jpAddToMyLevels(GJGameLevel* level) {
                                : std::string(tr("もうマイレベルにあります", "Already in my levels")),
         added ? NotificationIcon::Success : NotificationIcon::Info, 2.f)->show();
 }
+
+// ---------- 公式レベルの画面にページを足す ----------
+namespace {
+int g_officialPages = 0; // 公式レベルのページの数（足す前）
+
+// 登録したレベルのページ用のレベル。ダウンロード済みならそれ、まだなら ID と名前だけのもの
+GJGameLevel* pageLevel(MyLevel const& lv) {
+    if (auto saved = GameLevelManager::sharedState()->getSavedLevel(lv.id)) return saved;
+    auto level = GJGameLevel::create();
+    level->m_levelID = lv.id;
+    level->m_levelName = lv.name.empty() ? fmt::format("ID {}", lv.id) : lv.name;
+    level->m_creatorName = lv.creator;
+    level->m_levelType = GJLevelType::Saved;
+    return level;
+}
+
+bool isPlus(GJGameLevel* level) { return level && level->m_levelID.value() == kPlusId; }
+} // namespace
+
+int jpMyLevelsPlusPage() { return std::max(0, g_officialPages + int(loadList().size())); }
+
+class $modify(MLBoomScrollLayer, BoomScrollLayer) {
+    bool init(CCArray* pages, int offset, bool looped, CCArray* dynamicObjects, DynamicScrollDelegate* delegate) {
+        // 公式レベルを選ぶ画面のときだけ、後ろにマイレベルと「＋」を足す
+        if (dynamicObjects && delegate && typeinfo_cast<LevelSelectLayer*>(delegate) && jp::flag("my-levels")) {
+            g_officialPages = int(dynamicObjects->count());
+            for (auto const& lv : loadList()) dynamicObjects->addObject(pageLevel(lv));
+            auto plus = GJGameLevel::create();
+            plus->m_levelID = kPlusId;
+            plus->m_levelName = "+";
+            dynamicObjects->addObject(plus);
+        }
+        return BoomScrollLayer::init(pages, offset, looped, dynamicObjects, delegate);
+    }
+};
+
+class $modify(MLLevelPage, LevelPage) {
+    struct Fields {
+        std::vector<Ref<CCNode>> hidden; // 「＋」のページで隠したもの（ほかのページになったら戻す）
+    };
+
+    void updateDynamicPage(GJGameLevel* level) {
+        // 前に「＋」のページだったなら、隠したものを戻し、「＋」を外す
+        for (auto& n : m_fields->hidden) n->setVisible(true);
+        m_fields->hidden.clear();
+        if (auto old = this->getChildByID("my-levels-plus"_spr)) old->removeFromParent();
+        if (auto old = this->getChildByID("my-levels-tag"_spr)) old->removeFromParent();
+
+        LevelPage::updateDynamicPage(level);
+        auto win = CCDirector::sharedDirector()->getWinSize();
+
+        if (isPlus(level)) {
+            // いつものカードや％のバーを隠して、大きな「＋」を出す
+            auto hide = [this](CCNode* n) {
+                if (n && n->isVisible()) {
+                    n->setVisible(false);
+                    m_fields->hidden.push_back(n);
+                }
+            };
+            hide(m_levelMenu);
+            for (auto arr : {m_levelObjects, m_progressObjects, m_coins, m_dynamicObjects}) {
+                if (!arr) continue;
+                for (auto obj : CCArrayExt<CCObject*>(arr)) hide(typeinfo_cast<CCNode*>(obj));
+            }
+            auto menu = CCMenu::create();
+            menu->setID("my-levels-plus"_spr);
+            menu->setPosition({0, 0});
+            this->addChild(menu, 20);
+            CCNode* spr = CircleButtonSprite::createWithSpriteFrameName("GJ_plusBtn_001.png", 1.2f, CircleBaseColor::Green, CircleBaseSize::Large);
+            if (!spr) spr = ButtonSprite::create("+", "bigFont.fnt", "GJ_button_01.png", 1.f);
+            auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(MLLevelPage::onMyLevels));
+            btn->setPosition({win.width / 2, win.height / 2 + 20.f});
+            menu->addChild(btn);
+            auto title = CCLabelBMFont::create(tr("マイレベル", "My levels"), "bigFont.fnt");
+            title->setScale(0.8f);
+            title->setPosition({win.width / 2, win.height / 2 - 52.f});
+            menu->addChild(title);
+            auto sub = CCLabelBMFont::create(tr("好きなレベルを登録すると、ここにページができます", "Add your favorite levels to get pages here"), "chatFont.fnt");
+            sub->setScale(0.65f);
+            sub->setPosition({win.width / 2, win.height / 2 - 76.f});
+            menu->addChild(sub);
+            return;
+        }
+
+        // 登録したレベルのページには、小さく「マイレベル」と出す
+        if (level && level->m_levelType != GJLevelType::Main && level->m_levelID.value() > 0) {
+            auto tag = CCLabelBMFont::create(tr("マイレベル", "My level"), "goldFont.fnt");
+            tag->setID("my-levels-tag"_spr);
+            tag->setScale(0.5f);
+            tag->setPosition({win.width / 2, win.height - 52.f});
+            this->addChild(tag, 20);
+        }
+    }
+
+    // 登録したレベルは、ダウンロードや設定のためにレベル画面を開く
+    void onPlay(CCObject* sender) {
+        if (m_level && m_level->m_levelType != GJLevelType::Main && m_level->m_levelID.value() > 0) {
+            Ref<GJGameLevel> level = m_level;
+            CCDirector::sharedDirector()->pushScene(CCTransitionFade::create(0.5f, LevelInfoLayer::scene(level, false)));
+            return;
+        }
+        if (isPlus(m_level)) return;
+        LevelPage::onPlay(sender);
+    }
+
+    void onMyLevels(CCObject*) { jpOpenMyLevels(); }
+};

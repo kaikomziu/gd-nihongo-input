@@ -82,6 +82,8 @@ ToggleDef const kToggles[] = {
     {"lt-suggest", Tab::Link, "撮影", "Taking thumbnails", "クリア時に撮影をすすめる", "Suggest thumbnails on clear",
      "サムネイルがなさそうなレベルをクリアしたら知らせる", "Tell me when a level I beat seems to have no thumbnail"},
 
+    {"my-levels", Tab::Level, "マイレベル", "My levels", "公式レベルのあとにマイレベル", "My levels pages",
+     "登録したレベルを公式レベルと同じページで並べ、最後に「＋」のページを出す", "Registered levels as pages after the official ones, with a + page"},
     {"auto-ldm", Tab::Level, "レベル画面", "Level page", "自動で低画質モード", "Auto low detail mode",
      "低画質モードがあるレベルは最初から ON にする", "Turn on LDM automatically when a level has it"},
     {"discord-status", Tab::General, "Discord", "Discord", "Discord のステータス表示", "Discord status",

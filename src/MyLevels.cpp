@@ -1,0 +1,354 @@
+// マイレベル（好きなレベルを登録しておく場所）
+//
+// 公式レベルを選ぶ画面の最後のページに出る「＋」や、K++ ツールの「マイレベルに追加」から使う。
+// レベルの ID・名前・作者を saved value「mylevels」に「ID|名前|作者」の一覧で残す。
+// 「遊ぶ」は、ダウンロード済みならそのまま、まだなら ID で検索してからレベル画面を開く。
+#include <Geode/Geode.hpp>
+#include <Geode/ui/Notification.hpp>
+#include <Geode/ui/TextInput.hpp>
+
+#include "Cfg.hpp"
+
+using namespace geode::prelude;
+
+namespace {
+
+bool ja() { return jp::flag("translate"); }
+char const* tr(char const* jaText, char const* enText) { return ja() ? jaText : enText; }
+
+struct MyLevel {
+    int id = 0;
+    std::string name;
+    std::string creator;
+};
+
+std::vector<MyLevel> loadList() {
+    std::vector<MyLevel> out;
+    for (auto const& line : Mod::get()->getSavedValue<std::vector<std::string>>("mylevels", {})) {
+        auto a = line.find('|'), b = line.find('|', a + 1);
+        if (a == std::string::npos || b == std::string::npos) continue;
+        int id = std::atoi(line.substr(0, a).c_str());
+        if (id > 0) out.push_back({id, line.substr(a + 1, b - a - 1), line.substr(b + 1)});
+    }
+    return out;
+}
+
+void saveList(std::vector<MyLevel> const& list) {
+    std::vector<std::string> lines;
+    for (auto const& l : list) {
+        auto clean = [](std::string s) {
+            for (auto& c : s) if (c == '|') c = '/';
+            return s;
+        };
+        lines.push_back(fmt::format("{}|{}|{}", l.id, clean(l.name), clean(l.creator)));
+    }
+    Mod::get()->setSavedValue("mylevels", lines);
+}
+
+// 登録する（もうあれば false）
+bool addLevel(GJGameLevel* level) {
+    if (!level || level->m_levelID.value() <= 0) return false;
+    auto list = loadList();
+    for (auto const& l : list) if (l.id == level->m_levelID.value()) return false;
+    list.push_back({level->m_levelID.value(), std::string(level->m_levelName), std::string(level->m_creatorName)});
+    saveList(list);
+    return true;
+}
+
+// ID でレベルを探す（GameLevelManager の検索を使う）。見つかったら done(level)、なければ done(nullptr)
+class LevelFinder : public CCNode, public LevelManagerDelegate {
+    int m_id = 0;
+    std::function<void(GJGameLevel*)> m_done;
+    LevelManagerDelegate* m_prev = nullptr;
+
+    void finish(CCArray* levels) {
+        auto glm = GameLevelManager::sharedState();
+        if (glm->m_levelManagerDelegate == this) glm->m_levelManagerDelegate = m_prev;
+        GJGameLevel* found = nullptr;
+        if (levels) {
+            for (auto l : CCArrayExt<GJGameLevel*>(levels)) {
+                if (l->m_levelID.value() == m_id) {
+                    found = l;
+                    break;
+                }
+            }
+        }
+        auto done = std::move(m_done);
+        Ref<LevelFinder> keep = this;
+        this->removeFromParent();
+        if (done) done(found);
+    }
+
+public:
+    static void find(int id, std::function<void(GJGameLevel*)> done) {
+        auto glm = GameLevelManager::sharedState();
+        auto obj = GJSearchObject::create(SearchType::Search, std::to_string(id));
+        if (auto stored = glm->getStoredOnlineLevels(obj->getKey())) {
+            for (auto l : CCArrayExt<GJGameLevel*>(stored)) {
+                if (l->m_levelID.value() == id) {
+                    done(l);
+                    return;
+                }
+            }
+        }
+        auto f = new LevelFinder();
+        f->init();
+        f->autorelease();
+        f->m_id = id;
+        f->m_done = std::move(done);
+        // 検索の結果が届くまで消えないよう、今の画面にぶら下げておく
+        if (auto scene = CCDirector::sharedDirector()->getRunningScene()) scene->addChild(f);
+        f->m_prev = glm->m_levelManagerDelegate;
+        glm->m_levelManagerDelegate = f;
+        glm->getOnlineLevels(obj);
+    }
+
+    void loadLevelsFinished(CCArray* levels, char const*) override { this->finish(levels); }
+    void loadLevelsFinished(CCArray* levels, char const*, int) override { this->finish(levels); }
+    void loadLevelsFailed(char const*) override { this->finish(nullptr); }
+    void loadLevelsFailed(char const*, int) override { this->finish(nullptr); }
+    void setupPageInfo(std::string, char const*) override {}
+};
+
+void openLevel(GJGameLevel* level) {
+    CCDirector::sharedDirector()->pushScene(CCTransitionFade::create(0.5f, LevelInfoLayer::scene(level, false)));
+}
+
+class MyLevelsPopup : public Popup {
+    std::vector<MyLevel> m_list;
+    CCNode* m_page = nullptr;
+    TextInput* m_input = nullptr;
+    int m_pageIndex = 0;
+    static constexpr int kPerPage = 5;
+
+    bool init() {
+        if (!Popup::init(420.f, 280.f, "GJ_square05.png")) return false;
+        auto size = m_mainLayer->getContentSize();
+        auto title = CCLabelBMFont::create(tr("マイレベル", "My levels"), "goldFont.fnt");
+        title->setScale(0.7f);
+        title->setPosition({size.width / 2, size.height - 20.f});
+        m_mainLayer->addChild(title);
+
+        // 上: ID を入れて追加
+        m_input = TextInput::create(size.width - 140.f, tr("レベル ID を入れて「追加」", "Enter a level ID and press Add"), "chatFont.fnt");
+        m_input->setCommonFilter(CommonFilter::Int);
+        m_input->setMaxCharCount(12);
+        m_input->setPosition({20.f + (size.width - 140.f) / 2, size.height - 50.f});
+        m_mainLayer->addChild(m_input);
+        auto menu = CCMenu::create();
+        menu->setPosition({0, 0});
+        m_mainLayer->addChild(menu, 3);
+        auto addSpr = ButtonSprite::create(tr("追加", "Add"), "bigFont.fnt", "GJ_button_01.png", 0.6f);
+        addSpr->setScale(0.55f);
+        auto addBtn = CCMenuItemSpriteExtra::create(addSpr, this, menu_selector(MyLevelsPopup::onAdd));
+        addBtn->setPosition({size.width - 60.f, size.height - 50.f});
+        menu->addChild(addBtn);
+
+        this->build();
+        return true;
+    }
+
+    void build() {
+        if (m_page) m_page->removeFromParent();
+        m_list = loadList();
+        auto size = m_mainLayer->getContentSize();
+        m_page = CCNode::create();
+        m_mainLayer->addChild(m_page, 2);
+        auto menu = CCMenu::create();
+        menu->setPosition({0, 0});
+        m_page->addChild(menu, 3);
+
+        int pages = std::max(1, (int(m_list.size()) + kPerPage - 1) / kPerPage);
+        m_pageIndex = std::clamp(m_pageIndex, 0, pages - 1);
+
+        if (m_list.empty()) {
+            auto l = CCLabelBMFont::create(tr("まだ登録されていません。\n上に ID を入れるか、レベル画面の K++ ツールの\n「マイレベルに追加」で登録できます。",
+                                              "Nothing here yet.\nEnter an ID above, or use \"Add to my levels\"\nin K++ tools on a level page."), "chatFont.fnt");
+            l->setScale(0.6f);
+            l->setAlignment(kCCTextAlignmentCenter);
+            l->setPosition({size.width / 2, size.height / 2 - 10.f});
+            m_page->addChild(l);
+        }
+
+        float rowH = 34.f;
+        float y = size.height - 86.f;
+        for (int k = 0; k < kPerPage; ++k) {
+            int i = m_pageIndex * kPerPage + k;
+            if (i >= int(m_list.size())) break;
+            auto const& lv = m_list[i];
+            auto plate = CCLayerColor::create({0, 0, 0, 90}, size.width - 30.f, rowH - 4.f);
+            plate->setPosition({15.f, y - rowH / 2 + 2.f});
+            m_page->addChild(plate);
+            auto name = CCLabelBMFont::create(lv.name.empty() ? fmt::format("ID {}", lv.id).c_str() : lv.name.c_str(), "bigFont.fnt");
+            float sc = 0.42f, maxW = size.width - 220.f;
+            if (name->getContentSize().width * sc > maxW) sc = maxW / name->getContentSize().width;
+            name->setScale(sc);
+            name->setAnchorPoint({0.f, 0.5f});
+            name->setPosition({24.f, y + 6.f});
+            m_page->addChild(name);
+            // 作者・ID・自分の記録（ダウンロード済みなら）
+            std::string info = fmt::format("{}  ID {}", lv.creator.empty() ? std::string() : "by " + lv.creator, lv.id);
+            if (auto saved = GameLevelManager::sharedState()->getSavedLevel(lv.id)) {
+                info += fmt::format("   {} {}%", tr("ベスト", "Best"), saved->m_normalPercent.value());
+            }
+            auto sub = CCLabelBMFont::create(info.c_str(), "chatFont.fnt");
+            sub->setScale(0.45f);
+            sub->setColor({180, 180, 195});
+            sub->setAnchorPoint({0.f, 0.5f});
+            sub->setPosition({24.f, y - 8.f});
+            m_page->addChild(sub);
+
+            struct B { char const* t; char const* bg; SEL_MenuHandler sel; float x; };
+            B const btns[] = {
+                {tr("遊ぶ", "Play"), "GJ_button_01.png", menu_selector(MyLevelsPopup::onPlay), size.width - 150.f},
+                {"^", "GJ_button_04.png", menu_selector(MyLevelsPopup::onUp), size.width - 102.f},
+                {"v", "GJ_button_04.png", menu_selector(MyLevelsPopup::onDown), size.width - 70.f},
+                {"x", "GJ_button_06.png", menu_selector(MyLevelsPopup::onRemove), size.width - 36.f},
+            };
+            for (auto const& b : btns) {
+                auto spr = ButtonSprite::create(b.t, "bigFont.fnt", b.bg, 0.6f);
+                spr->setScale(0.4f);
+                auto btn = CCMenuItemSpriteExtra::create(spr, this, b.sel);
+                btn->setTag(i);
+                btn->setPosition({b.x, y});
+                menu->addChild(btn);
+            }
+            y -= rowH;
+        }
+
+        // ページ送り
+        if (pages > 1) {
+            for (int d : {-1, 1}) {
+                auto spr = CCSprite::createWithSpriteFrameName("navArrowBtn_001.png");
+                spr->setScale(0.45f);
+                if (d < 0) spr->setFlipX(true);
+                auto btn = CCMenuItemSpriteExtra::create(spr, this, menu_selector(MyLevelsPopup::onPage));
+                btn->setTag(d);
+                btn->setPosition({size.width / 2 + d * 60.f, 18.f});
+                menu->addChild(btn);
+            }
+            auto pl = CCLabelBMFont::create(fmt::format("{} / {}", m_pageIndex + 1, pages).c_str(), "goldFont.fnt");
+            pl->setScale(0.45f);
+            pl->setPosition({size.width / 2, 18.f});
+            m_page->addChild(pl);
+        }
+        handleTouchPriority(this);
+    }
+
+    void refresh() {
+        Loader::get()->queueInMainThread([self = Ref(this)] { self->build(); });
+    }
+
+    void onAdd(CCObject*) {
+        int id = std::atoi(m_input->getString().c_str());
+        if (id <= 0) return;
+        for (auto const& l : loadList()) {
+            if (l.id == id) {
+                Notification::create(tr("もう登録されています", "Already added"), NotificationIcon::Info, 1.5f)->show();
+                return;
+            }
+        }
+        Notification::create(tr("レベルを探しています...", "Looking up the level..."), NotificationIcon::Loading, 1.5f)->show();
+        Ref<MyLevelsPopup> self = this;
+        LevelFinder::find(id, [self, id](GJGameLevel* level) {
+            if (!level) {
+                Notification::create(ja() ? fmt::format("ID {} のレベルが見つかりませんでした", id) : fmt::format("Level {} not found", id),
+                    NotificationIcon::Error, 2.f)->show();
+                return;
+            }
+            addLevel(level);
+            Notification::create(ja() ? fmt::format("「{}」を登録しました", std::string(level->m_levelName)) : fmt::format("Added \"{}\"", std::string(level->m_levelName)),
+                NotificationIcon::Success, 2.f)->show();
+            self->m_input->setString("");
+            int pages = std::max(1, (int(loadList().size()) + kPerPage - 1) / kPerPage);
+            self->m_pageIndex = pages - 1;
+            self->refresh();
+        });
+    }
+
+    void onPlay(CCObject* sender) {
+        int i = static_cast<CCNode*>(sender)->getTag();
+        if (i < 0 || i >= int(m_list.size())) return;
+        int id = m_list[i].id;
+        if (auto saved = GameLevelManager::sharedState()->getSavedLevel(id)) {
+            this->onClose(nullptr);
+            openLevel(saved);
+            return;
+        }
+        Notification::create(tr("レベルを探しています...", "Looking up the level..."), NotificationIcon::Loading, 1.5f)->show();
+        Ref<MyLevelsPopup> self = this;
+        LevelFinder::find(id, [self, id](GJGameLevel* level) {
+            if (!level) {
+                Notification::create(ja() ? fmt::format("ID {} のレベルが見つかりませんでした", id) : fmt::format("Level {} not found", id),
+                    NotificationIcon::Error, 2.f)->show();
+                return;
+            }
+            Ref<GJGameLevel> keep = level;
+            self->onClose(nullptr);
+            openLevel(keep);
+        });
+    }
+
+    void move(int i, int d) {
+        int j = i + d;
+        if (i < 0 || j < 0 || i >= int(m_list.size()) || j >= int(m_list.size())) return;
+        std::swap(m_list[i], m_list[j]);
+        saveList(m_list);
+        if (j / kPerPage != m_pageIndex) m_pageIndex = j / kPerPage;
+        this->refresh();
+    }
+
+    void onUp(CCObject* sender) { this->move(static_cast<CCNode*>(sender)->getTag(), -1); }
+    void onDown(CCObject* sender) { this->move(static_cast<CCNode*>(sender)->getTag(), 1); }
+
+    void onRemove(CCObject* sender) {
+        int i = static_cast<CCNode*>(sender)->getTag();
+        if (i < 0 || i >= int(m_list.size())) return;
+        auto name = m_list[i].name;
+        Ref<MyLevelsPopup> self = this;
+        createQuickPopup(tr("マイレベルから外す", "Remove"),
+            ja() ? fmt::format("「{}」をマイレベルから外しますか？", name) : fmt::format("Remove \"{}\" from my levels?", name),
+            tr("やめる", "Cancel"), tr("外す", "Remove"), [self, i](FLAlertLayer*, bool yes) {
+                if (!yes) return;
+                auto list = loadList();
+                if (i < int(list.size())) list.erase(list.begin() + i);
+                saveList(list);
+                self->refresh();
+            });
+    }
+
+    void onPage(CCObject* sender) {
+        m_pageIndex += static_cast<CCNode*>(sender)->getTag();
+        this->refresh();
+    }
+
+public:
+    static MyLevelsPopup* create() {
+        auto ret = new MyLevelsPopup();
+        if (ret->init()) {
+            ret->autorelease();
+            return ret;
+        }
+        delete ret;
+        return nullptr;
+    }
+};
+
+} // namespace
+
+void jpOpenMyLevels() {
+    if (auto p = MyLevelsPopup::create()) p->show();
+}
+
+// K++ ツールから: このレベルをマイレベルに追加
+void jpAddToMyLevels(GJGameLevel* level) {
+    if (!level || level->m_levelID.value() <= 0 || level->m_levelType == GJLevelType::Main) {
+        Notification::create(tr("オンラインのレベルだけ登録できます", "Only online levels can be added"), NotificationIcon::Info, 2.f)->show();
+        return;
+    }
+    bool added = addLevel(level);
+    Notification::create(added ? (ja() ? fmt::format("「{}」をマイレベルに追加しました", std::string(level->m_levelName))
+                                       : fmt::format("Added \"{}\" to my levels", std::string(level->m_levelName)))
+                               : std::string(tr("もうマイレベルにあります", "Already in my levels")),
+        added ? NotificationIcon::Success : NotificationIcon::Info, 2.f)->show();
+}

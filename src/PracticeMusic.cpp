@@ -10,7 +10,8 @@
 
 using namespace geode::prelude;
 
-class $modify(PMPlayLayer, PlayLayer) {
+// クラス名は MOD 全体で重ならないようにする（重なると片方のフックが消える。CMakeLists.txt で検査している）
+class $modify(PracticeMusicPlayLayer, PlayLayer) {
     void toggleMusicInPractice() {
         PlayLayer::toggleMusicInPractice();
         if (jp::flag("practice-music")) {

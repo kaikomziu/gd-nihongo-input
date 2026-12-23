@@ -27,6 +27,7 @@
 #include "Menu.hpp"
 #include "Translate.hpp"
 #include "Cfg.hpp"
+#include "StartPos.hpp"
 
 using namespace geode::prelude;
 
@@ -139,6 +140,18 @@ ToggleDef const kToggles[] = {
 
     {"startpos-switcher", Tab::Practice, "開始位置", "Start position", "開始位置の切り替え", "StartPos switcher",
      "プレイ中に Q / E で開始位置を前・次に切り替える", "Press Q / E to switch start positions"},
+    {"startpos-tools", Tab::Practice, "開始位置", "Start position", "開始位置を自分で置く", "Place your own start positions",
+     "F6 で今の場所に置く、F7 で一覧、F8 で死んだ所の手前に置く。開始位置のないレベルでも使える", "F6 place here, F7 list, F8 before your last death. Works in any level"},
+    {"startpos-label", Tab::Practice, "開始位置", "Start position", "今の開始位置をずっと表示", "Always show the label",
+     "", "", "startpos-tools"},
+    {"startpos-markers", Tab::Practice, "開始位置", "Start position", "進行バーに印を出す", "Marks on the progress bar",
+     "", "", "startpos-tools"},
+    {"startpos-remember", Tab::Practice, "開始位置", "Start position", "前回の開始位置から始める", "Start from the last one used",
+     "", "", "startpos-tools"},
+    {"startpos-random", Tab::Practice, "開始位置", "Start position", "死ぬたびに別の開始位置へ", "Random start after each death",
+     "", "", "startpos-tools"},
+    {"startpos-section", Tab::Practice, "開始位置", "Start position", "次の開始位置まで来たら戻る（区間練習）", "Loop to the next start position",
+     "", "", "startpos-tools"},
     {"smart-startpos", Tab::Practice, "開始位置", "Start position", "スマート開始位置", "Smart StartPos",
      "ゲームモード・速さ・重力などを手前のポータルに合わせる", "Match gamemode, speed, gravity to the portals"},
 
@@ -282,6 +295,11 @@ struct KeyDef {
 KeyDef const kKeyDefs[] = {
     {"startpos-prev-key", "Q", "開始位置: 前へ", "Start pos: previous", "プレイ中に前の開始位置へ", "Previous start position while playing"},
     {"startpos-next-key", "E", "開始位置: 次へ", "Start pos: next", "プレイ中に次の開始位置へ", "Next start position while playing"},
+    {"startpos-place-key", "F6", "開始位置: ここに置く", "Start pos: place here", "プレイ中に、今の場所に開始位置を置く", "Place a start position where you are"},
+    {"startpos-panel-key", "F7", "開始位置: 一覧", "Start pos: list", "プレイ中に、開始位置の一覧を開く", "Open the start position list while playing"},
+    {"startpos-death-key", "F8", "開始位置: 死んだ所の手前", "Start pos: before death", "最後に死んだ所の少し手前に置く", "Place one just before your last death"},
+    {"startpos-first-key", "", "開始位置: レベルの最初へ", "Start pos: level start", "開始位置を使わず最初から始める（なし＝使わない）", "Go back to the level start (none = off)"},
+    {"startpos-random-key", "", "開始位置: ランダム", "Start pos: random", "どれかの開始位置へ行く（なし＝使わない）", "Go to a random start position (none = off)"},
     {"memo-key", "M", "エディターのメモ", "Editor notes", "エディターで Ctrl+Shift と一緒に押す", "Press with Ctrl+Shift in the editor"},
     {"clip-copy-key", "C", "PC へコピー", "Copy to PC", "エディターで Ctrl+Shift と一緒に押す", "Press with Ctrl+Shift in the editor"},
     {"clip-paste-key", "V", "PC から貼り付け", "Paste from PC", "エディターで Ctrl+Shift と一緒に押す", "Press with Ctrl+Shift in the editor"},
@@ -987,6 +1005,9 @@ protected:
             std::vector<std::pair<std::string, std::string>> plain = {
                 {menuKeyName(), tr("メニュー", "Menu")}, {keyNameOf("lt-shot-key", "F9"), tr("撮影", "Thumbnail")},
                 {keyNameOf("startpos-prev-key", "Q"), tr("開始位置: 前", "Start pos prev")}, {keyNameOf("startpos-next-key", "E"), tr("開始位置: 次", "Start pos next")},
+                {keyNameOf("startpos-place-key", "F6"), tr("開始位置: 置く", "Start pos place")}, {keyNameOf("startpos-panel-key", "F7"), tr("開始位置: 一覧", "Start pos list")},
+                {keyNameOf("startpos-death-key", "F8"), tr("開始位置: 死んだ所", "Start pos death")}, {keyNameOf("startpos-first-key", ""), tr("開始位置: 最初", "Start pos first")},
+                {keyNameOf("startpos-random-key", ""), tr("開始位置: ランダム", "Start pos random")},
             };
             std::vector<std::pair<std::string, std::string>> ctrlShift = {
                 {keyNameOf("memo-key", "M"), tr("メモ", "Notes")}, {keyNameOf("clip-copy-key", "C"), tr("コピー", "Copy")}, {keyNameOf("clip-paste-key", "V"), tr("貼り付け", "Paste")},
@@ -995,7 +1016,7 @@ protected:
             for (auto* group : {&plain, &ctrlShift}) {
                 for (size_t a = 0; a < group->size(); ++a)
                     for (size_t b = a + 1; b < group->size(); ++b)
-                        if ((*group)[a].first == (*group)[b].first)
+                        if (!(*group)[a].first.empty() && (*group)[a].first == (*group)[b].first)
                             warn += fmt::format("{}{} = {} / {}", warn.empty() ? "" : "\n", (*group)[a].first, (*group)[a].second, (*group)[b].second);
             }
             if (!warn.empty()) this->text(std::string(tr("同じキーになっています: ", "Same key used twice: ")) + warn, 0.48f, {255, 150, 150});
@@ -1160,6 +1181,21 @@ protected:
 
     void listPractice() {
         this->listFromTable(Tab::Practice);
+        if (jp::rawFlag("startpos-tools")) {
+            this->section(tr("開始位置の細かい設定", "Start position options"));
+            this->stepper(tr("死んだ所の何秒前に置くか", "Seconds before death"), tr("「死んだ所の手前」「いちばん死ぬ所の手前」で使う", "Used by the \"before death\" buttons"),
+                ja() ? fmt::format("{} 秒", jp::integer("startpos-before")) : fmt::format("{}s", jp::integer("startpos-before")), 21);
+            if (jp::rawFlag("startpos-section")) {
+                char const* modes[3][2] = {{"動かない", "Stay"}, {"次へ進む", "Next"}, {"前へ戻る", "Previous"}};
+                int m = std::clamp(int(jp::integer("startpos-auto")), 0, 2);
+                this->stepper(tr("続けて成功したら", "After a streak"), tr("「前へ戻る」は後ろの区間から順に練習する", "\"Previous\" practices from the end backwards"),
+                    tr(modes[m][0], modes[m][1]), 22);
+                if (m > 0) this->stepper(tr("何回続けて成功したら動くか", "Streak needed"), nullptr, fmt::format("{}", jp::integer("startpos-goal")), 23);
+            }
+            this->buttonRow({{tr("開始位置の一覧（プレイ中）", "Start position list (in a level)"), menu_selector(KaruwakaMenu::onStartPosPanel)}});
+            this->text(tr("開始位置から始めた挑戦は、GD の記録に残りません（テストモードになります）",
+                          "Attempts from a start position don't count (GD's test mode)"), 0.42f, kSubText);
+        }
         if (jp::rawFlag("plat-autocp")) {
             this->stepper(tr("自動チェックポイントの間隔", "Auto checkpoint interval"), tr("何秒ごとに置くか（3 ブロック以上動いたときだけ）", "Seconds between checkpoints (only after moving 3+ blocks)"),
                 ja() ? fmt::format("{} 秒", jp::integer("plat-autocp-sec")) : fmt::format("{}s", jp::integer("plat-autocp-sec")), 20);
@@ -1884,7 +1920,7 @@ protected:
                 Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             }
         }
-        else if (setting == "editor-autobackup" || setting == "plat-autocp") {
+        else if (setting == "editor-autobackup" || setting == "plat-autocp" || setting == "startpos-tools" || setting == "startpos-section") {
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
         }
         else if (setting == "defer-other-mods") {
@@ -1953,6 +1989,14 @@ protected:
         if (tag / 2 == 17) {
             int64_t v = std::clamp<int64_t>(jp::integer("editor-backup-minutes") + dir, 1, 60);
             mod->setSettingValue<int64_t>("editor-backup-minutes", v);
+            Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
+            return;
+        }
+        if (tag / 2 >= 21 && tag / 2 <= 23) {
+            // 開始位置: 死んだ所の何秒前か・続けて成功したらどうするか・何回続けるか
+            if (tag / 2 == 21) mod->setSettingValue<int64_t>("startpos-before", std::clamp<int64_t>(jp::integer("startpos-before") + dir, 1, 5));
+            else if (tag / 2 == 22) mod->setSettingValue<int64_t>("startpos-auto", (jp::integer("startpos-auto") + dir + 3) % 3);
+            else mod->setSettingValue<int64_t>("startpos-goal", std::clamp<int64_t>(jp::integer("startpos-goal") + dir, 1, 20));
             Loader::get()->queueInMainThread([self = Ref(this)] { self->buildList(); });
             return;
         }
@@ -2077,6 +2121,11 @@ protected:
     void onEditorMemo(CCObject*) { jpOpenEditorMemo(); }
     void onClickFolder(CCObject*) { jpOpenClickFolder(); }
     void onLevelThumbnails(CCObject*) { jpOpenLevelThumbnails(); }
+
+    void onStartPosPanel(CCObject*) {
+        if (PlayLayer::get()) this->close();
+        Loader::get()->queueInMainThread([] { jpOpenStartPosPanel(); });
+    }
 
     void onLtShot(CCObject*) {
         if (!PlayLayer::get()) {
